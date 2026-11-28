@@ -17,6 +17,13 @@ int main(int argc, char *argv[])
     long long inbox_size = 10;
     std::string file_name;
 
+    alert_service::AlertService service(2);
+
+    std::cout << "Subscription Alert Service\n";
+    std::cout << "Enter commands (type EXIT to quit).\n";
+
+    while (std::getline(std::cin, line))
+
     // loop to check terminal input for app launch
     for (int i = 1; i < argc; ++i)
     {
