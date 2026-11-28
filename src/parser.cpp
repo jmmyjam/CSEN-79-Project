@@ -31,6 +31,10 @@ namespace alert_service
             if (!(input >> command.user >> command.topic))
                 return Command{};
 
+            // A topic of only '/' has no names, so the tree cannot store it.
+            if (command.topic.find_first_not_of('/') == std::string::npos)
+                return Command{};
+
             if (input >> command.option)
             {
                 if (!(input >> value) || !no_more_words(input))

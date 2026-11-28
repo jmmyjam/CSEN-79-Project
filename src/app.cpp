@@ -1,39 +1,47 @@
-#include "parser.h"
 #include <map>
 #include <vector>
 #include <algorithm>
 
-#include "app.h"
+#include "../include/team/parser.h"
+#include "../include/team/app.h"
 
 #include <iostream>
 
 namespace alert_service
 {
 
-    AlertService::AlertService()
-        : current_minute(0),
-          next_schedule_order(0)
+    AlertService::AlertService(bool init_quiet, bool init_use_alt,
+                               bool init_use_alt_topics, long long init_inbox_size)
     {
+        quiet = init_quiet;
+        use_alt = init_use_alt;
+        use_alt_topics = init_use_alt_topics;
+        inbox_size = init_inbox_size;
+        current_minute = 0;
+        next_schedule_order = 0;
     }
 
-    // Check whether a subscription matches a published topic.
-    // Example: "news" matches "news/sports".
-    // Example: "news/sports" does not match "news".
-    bool AlertService::topic_matches(
-        const std::string &subscribed_topic,
-        const std::string &published_topic) const
+    topic_node<Subscription> *AlertService::find_or_create_topic(const std::string &topic)
     {
-        if (subscribed_topic == published_topic)
-            return true;
+        if (use_alt_topics)
+            return alt_topics.find_or_create(topic);
+        return topics.find_or_create(topic);
+    }
 
-        if (published_topic.size() <= subscribed_topic.size())
-            return false;
+    topic_node<Subscription> *AlertService::find_topic(const std::string &topic)
+    {
+        if (use_alt_topics)
+            return alt_topics.find(topic);
+        return topics.find(topic);
+    }
 
-        if (published_topic.compare(
-                0, subscribed_topic.size(), subscribed_topic) != 0)
-            return false;
-
-        return published_topic[subscribed_topic.size()] == '/';
+    void AlertService::topic_path(const std::string &topic,
+                                  linked_list<topic_node<Subscription> *> &result)
+    {
+        if (use_alt_topics)
+            alt_topics.path_nodes(topic, result);
+        else
+            topics.path_nodes(topic, result);
     }
 
     // Add a subscription.
@@ -49,17 +57,17 @@ namespace alert_service
         const std::string &schedule_value)
     {
 
-        node<Subscription> *current = subscriptions.get_head();
-        while (current != NULL)
+        topic_node<Subscription> *topic_ptr = find_or_create_topic(topic);
+
+        // Only this topic's own subscribers are checked, not everyone's.
+        for (node<Subscription> *cursor = topic_ptr->subscribers().get_head();
+             cursor != NULL; cursor = cursor->link())
         {
-            Subscription existing = current->data();
-            if (existing.user == user && existing.topic == topic)
+            if (cursor->data().user == user)
             {
                 std::cout << "ERROR already subscribed " << user << ' ' << topic << std::endl;
                 return;
             }
-
-            current = current->link();
         }
 
         long long first_due = -1;
@@ -68,8 +76,8 @@ namespace alert_service
         {
             // The CLI passes "at 08:00", direct callers can pass "08:00".
             const std::string time_text = schedule_value.compare(0, 3, "at ") == 0
-                ? schedule_value.substr(3)
-                : schedule_value;
+                                              ? schedule_value.substr(3)
+                                              : schedule_value;
 
             long long minute_of_day = 0;
             if (!parse_clock(time_text, minute_of_day))
@@ -94,6 +102,10 @@ namespace alert_service
         new_subscription.schedule_order = next_schedule_order++;
 
         subscriptions.head_insert(new_subscription);
+        // PUB reads this copy. It only uses fields that never change after
+        // SUB (user, topic, price flag, schedule_type, schedule_order), so it
+        // cannot drift from the copy tick() updates in subscriptions.
+        topic_ptr->subscribers().head_insert(new_subscription);
 
         std::cout << "OK SUB " << user << ' ' << topic << '\n';
     }
@@ -127,6 +139,25 @@ namespace alert_service
             subscriptions.head_remove();
         else
             subscriptions.remove(previous);
+
+        // Remove the copy that subscribe() put in the topic tree.
+        topic_node<Subscription> *topic_ptr = find_topic(topic);
+        node<Subscription> *before = NULL;
+        node<Subscription> *cursor = topic_ptr->subscribers().get_head();
+
+        while (cursor != NULL && cursor->data().user != user)
+        {
+            before = cursor;
+            cursor = cursor->link();
+        }
+
+        if (cursor != NULL)
+        {
+            if (before == NULL)
+                topic_ptr->subscribers().head_remove();
+            else
+                topic_ptr->subscribers().remove(before);
+        }
 
         // Cancel publications held by this subscription. The published topic
         // may be a child path, so match against subscription_topic.
@@ -168,22 +199,31 @@ namespace alert_service
     {
         // Select the most specific subscription that accepts publications (i.e the most concrete/longest topic path)
         std::map<std::string, Subscription> most_specific_by_user;
+        linked_list<topic_node<Subscription> *> path;
 
-        for (auto *current = subscriptions.get_head(); current != nullptr; current = current->link())
+        // The published topic and every topic above it: exactly the topics
+        // whose subscribers this PUB reaches, so nobody else is looked at.
+        topic_path(topic, path);
+
+        for (node<topic_node<Subscription> *> *topic_cursor = path.get_head();
+             topic_cursor != NULL; topic_cursor = topic_cursor->link())
         {
-            const Subscription sub = current->data();
-
-            if (sub.has_price_threshold || !topic_matches(sub.topic, topic))
-                continue;
-
-            auto selected = most_specific_by_user.find(sub.user);
-            if (selected == most_specific_by_user.end() ||
-                sub.topic.size() > selected->second.topic.size())
+            for (node<Subscription> *cursor = topic_cursor->data()->subscribers().get_head();
+                 cursor != NULL; cursor = cursor->link())
             {
-                most_specific_by_user.insert_or_assign(sub.user, sub);
+                const Subscription sub = cursor->data();
+
+                if (sub.has_price_threshold)
+                    continue;
+
+                auto selected = most_specific_by_user.find(sub.user);
+                if (selected == most_specific_by_user.end() ||
+                    sub.topic.size() > selected->second.topic.size())
+                {
+                    most_specific_by_user.insert_or_assign(sub.user, sub);
+                }
             }
         }
-
 
         // Sort the publish matches by their schedule order for alerts in right order
         std::vector<Subscription> matches;
@@ -193,10 +233,10 @@ namespace alert_service
             matches.push_back(entry.second);
 
         std::sort(matches.begin(), matches.end(),
-                [](const Subscription &a, const Subscription &b) {
-                    return a.schedule_order < b.schedule_order;
-                });
-
+                  [](const Subscription &a, const Subscription &b)
+                  {
+                      return a.schedule_order < b.schedule_order;
+                  });
 
         // Postpone matched publication alert to PendingEvent for "at" and "every" options
         for (const Subscription &sub : matches)
@@ -214,7 +254,6 @@ namespace alert_service
                 continue;
             }
 
-
             // Else just create and send alert right away
             Alert alert;
             alert.minute = current_minute;
@@ -224,8 +263,8 @@ namespace alert_service
             alerts.head_insert(alert);
 
             std::cout << "ALERT " << format_time(alert.minute) << ' '
-                << alert.user << ' ' << alert.topic << ' '
-                << alert.message << '\n';
+                      << alert.user << ' ' << alert.topic << ' '
+                      << alert.message << '\n';
         }
     }
 
@@ -286,11 +325,15 @@ namespace alert_service
     // Display basic linked-list statistics.
     void AlertService::print_stats() const
     {
-        std::cout << "\nSubscription count: "
-                  << subscriptions.length() << '\n';
+        // Every line must start with "STATS " so diff checks can skip them.
+        std::cout << "STATS ";
+        if (use_alt_topics)
+            stl_topic_tree<Subscription>::print_counters(std::cout);
+        else
+            topic_tree<Subscription>::print_counters(std::cout);
 
-        std::cout << "Alert count: "
-                  << alerts.length() << '\n';
+        std::cout << "STATS ";
+        linked_list<Subscription>::print_counters(std::cout);
     }
 
     void AlertService::set_price(
@@ -346,10 +389,8 @@ namespace alert_service
             return;
         }
 
-        
         const long long new_time = current_minute + minutes;
 
-        
         using SubscriptionKey = std::pair<std::string, std::string>;
 
         struct DeliveryTime
@@ -359,7 +400,6 @@ namespace alert_service
         };
 
         std::map<SubscriptionKey, DeliveryTime> due;
-
 
         for (auto *current = subscriptions.get_head(); current != nullptr; current = current->link())
         {
@@ -412,25 +452,25 @@ namespace alert_service
 
         // Equal keys are publications for the same subscription. Stable sorting keeps those publications in their original order
         std::stable_sort(deliveries.begin(), deliveries.end(),
-                        [](const Delivery &a, const Delivery &b) {
-                            if (a.time.minute != b.time.minute)
-                                return a.time.minute < b.time.minute;
-                            return a.time.order < b.time.order;
-                        });
+                         [](const Delivery &a, const Delivery &b)
+                         {
+                             if (a.time.minute != b.time.minute)
+                                 return a.time.minute < b.time.minute;
+                             return a.time.order < b.time.order;
+                         });
 
         for (const Delivery &delivery : deliveries)
         {
             const Alert alert{delivery.time.minute,
-                            delivery.event.user,
-                            delivery.event.published_topic,
-                            delivery.event.message};
+                              delivery.event.user,
+                              delivery.event.published_topic,
+                              delivery.event.message};
 
             alerts.head_insert(alert);
             std::cout << "ALERT " << format_time(alert.minute) << ' '
-                    << alert.user << ' ' << alert.topic << ' '
-                    << alert.message << '\n';
+                      << alert.user << ' ' << alert.topic << ' '
+                      << alert.message << '\n';
         }
-
 
         current_minute = new_time;
         std::cout << "TIME " << format_time(current_minute) << '\n';

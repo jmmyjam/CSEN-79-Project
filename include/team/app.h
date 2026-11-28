@@ -70,14 +70,13 @@ namespace alert_service
     class AlertService
     {
     public:
-        AlertService();
+        AlertService(bool init_quiet = false, bool init_use_alt = false,
+                     bool init_use_alt_topics = false, long long init_inbox_size = 10);
 
-        void subscribe(const std::string &user,
-                       const std::string &topic,
-                       bool has_price = false,
-                       double threshold = 0.0,
-                       const std::string &schedule_type = "",
-                       const std::string &schedule_value = "");
+        void subscribe(const std::string &user, const std::string &topic,
+                       const std::string &option = "", const std::string &typed = "",
+                       long long price_cents = 0, long long at_minute = 0,
+                       long long every_hours = 0);
 
         void unsubscribe(const std::string &user,
                          const std::string &topic);
@@ -85,18 +84,21 @@ namespace alert_service
         void publish(const std::string &topic,
                      const std::string &message);
 
-        void set_price(const std::string &item, double new_price);
+        void set_price(const std::string &item, long long price_cents);
 
         void tick(long long minutes);
 
-        void print_inbox(const std::string &user) const;
-        void print_history(const std::string &user) const;
+        void print_inbox(const std::string &user, bool has_count = false, long long count = 0) const;
+        void print_history(const std::string &user, bool has_count = false, long long count = 0) const;
         void print_stats() const;
 
     private:
+        bool quiet;
         bool use_alt;
-        topic_tree<Subscription *> topics;
-        stl_topic_tree<Subscription *> alt_topics;
+        bool use_alt_topics;
+        long long inbox_size;
+        topic_tree<Subscription> topics;
+        stl_topic_tree<Subscription> alt_topics;
         linked_list<Subscription> subscriptions;
         linked_list<Alert> alerts;
         linked_list<PendingEvent> pending_events;
@@ -104,8 +106,13 @@ namespace alert_service
         long long current_minute;
         long long next_schedule_order;
 
-        bool topic_matches(const std::string &subscribed_topic,
-                           const std::string &published_topic) const;
+        // The only functions that check use_alt_topics. Everything else goes
+        // through them, so --topics=alt swaps the tree without touching
+        // the delivery logic.
+        topic_node<Subscription> *find_or_create_topic(const std::string &topic);
+        topic_node<Subscription> *find_topic(const std::string &topic);
+        void topic_path(const std::string &topic,
+                        linked_list<topic_node<Subscription> *> &result);
     };
 
 }
