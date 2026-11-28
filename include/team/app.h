@@ -28,6 +28,10 @@ namespace alert_service
 
         // Simulated minute when the next delivery is due.
         long long next_delivery_minute = -1;
+        
+        // Positive for a recurring delivery. Zero for an unscheduled subscription.
+        long long repeat_minutes = 0;
+
         long long schedule_order = 0;
 
         bool operator==(const Subscription &other) const

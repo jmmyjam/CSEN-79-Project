@@ -51,10 +51,11 @@ namespace alert_service
     void AlertService::subscribe(
         const std::string &user,
         const std::string &topic,
-        bool has_price,
-        double threshold,
-        const std::string &schedule_type,
-        const std::string &schedule_value)
+        const std::string &option,
+        const std::string &typed,
+        long long price_cents,
+        long long at_minute,
+        long long every_hours)
     {
 
         topic_node<Subscription> *topic_ptr = find_or_create_topic(topic);
@@ -69,36 +70,45 @@ namespace alert_service
                 return;
             }
         }
+        
+
+        constexpr long long minutes_per_day = 24 * 60;
 
         long long first_due = -1;
+        long long repeat_minutes = 0;
 
-        if (schedule_type == "at")
+        if (option == "at")
         {
-            // The CLI passes "at 08:00", direct callers can pass "08:00".
-            const std::string time_text = schedule_value.compare(0, 3, "at ") == 0
-                                              ? schedule_value.substr(3)
-                                              : schedule_value;
+            // Find the first occurrence of this clock time strictly after now.
+            repeat_minutes = minutes_per_day;
+            first_due = current_minute - current_minute % minutes_per_day + at_minute;
 
-            long long minute_of_day = 0;
-            if (!parse_clock(time_text, minute_of_day))
+            if (first_due <= current_minute)
+                first_due += minutes_per_day;
+        }
+        else if (option == "every")
+        {
+            // The first interval starts when this subscription is created.
+            // The parser rejects zero; check here for direct calls as well.
+            if (every_hours <= 0)
             {
                 std::cout << "ERROR bad command\n";
                 return;
             }
 
-            first_due = current_minute - current_minute % 1440 + minute_of_day;
-            if (first_due <= current_minute)
-                first_due += 1440;
+            repeat_minutes = every_hours * 60;
+            first_due = current_minute + repeat_minutes;
         }
 
         Subscription new_subscription;
         new_subscription.user = user;
         new_subscription.topic = topic;
-        new_subscription.has_price_threshold = has_price;
-        new_subscription.price_threshold = threshold;
-        new_subscription.schedule_type = schedule_type;
-        new_subscription.schedule_value = schedule_value;
+        new_subscription.has_price_threshold = (option == "below");
+        new_subscription.price_threshold = price_cents / 100.0;
+        new_subscription.schedule_type = option;
+        new_subscription.schedule_value = typed;
         new_subscription.next_delivery_minute = first_due;
+        new_subscription.repeat_minutes = repeat_minutes;
         new_subscription.schedule_order = next_schedule_order++;
 
         subscriptions.head_insert(new_subscription);
@@ -401,17 +411,25 @@ namespace alert_service
 
         std::map<SubscriptionKey, DeliveryTime> due;
 
-        for (auto *current = subscriptions.get_head(); current != nullptr; current = current->link())
+        for (auto *current = subscriptions.get_head();
+            current != nullptr;
+            current = current->link())
         {
             Subscription sub = current->data();
-            if (sub.schedule_type != "at" || sub.next_delivery_minute > new_time)
+
+            if (sub.repeat_minutes == 0 || sub.next_delivery_minute > new_time)
                 continue;
 
+            // Save the first due time so the queued alerts get the correct timestamp.
             due.emplace(SubscriptionKey{sub.user, sub.topic},
                         DeliveryTime{sub.next_delivery_minute, sub.schedule_order});
 
-            const long long days = (new_time - sub.next_delivery_minute) / 1440 + 1;
-            sub.next_delivery_minute += days * 1440;
+            // All queued publications go out at the first due time. No PUB commands
+            // can arrive during this TICK, so skip the remaining empty intervals.
+            const long long intervals =
+                (new_time - sub.next_delivery_minute) / sub.repeat_minutes + 1;
+
+            sub.next_delivery_minute += intervals * sub.repeat_minutes;
             current->set_data(sub);
         }
 

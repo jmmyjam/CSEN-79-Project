@@ -93,10 +93,11 @@ void run_commands(std::istream &in, AlertService &service, bool quiet)
             service.subscribe(
                 command.user,
                 command.topic,
-                command.option == "below",
-                command.price_cents / 100.0,
                 command.option,
-                command.typed);
+                command.typed,
+                command.price_cents,
+                command.at_minute,
+                command.every_hours);
             break;
 
         case CommandType::UNSUB:
