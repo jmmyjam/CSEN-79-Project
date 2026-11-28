@@ -10,7 +10,7 @@ int main()
 {
     std::string line;
 
-    alert_service::AlertService service;
+    alert_service::AlertService service(2);
 
     std::cout << "Subscription Alert Service\n";
     std::cout << "Enter commands (type EXIT to quit).\n";

@@ -65,7 +65,7 @@ struct PendingEvent
 class AlertService
 {
 public:
-    AlertService();
+    explicit AlertService(std::size_t inbox_capacity = 100);
 
     void subscribe(const std::string& user,
                    const std::string& topic,
@@ -90,7 +90,14 @@ public:
 
 private:
     linked_list<Subscription> subscriptions;
-    linked_list<Alert> alerts;
+    // Keeps only the newest K alerts for each user.
+    linked_list<Alert> inbox_alerts;
+
+// Keeps every alert, even when it falls out of the inbox.
+    linked_list<Alert> history_alerts;
+
+// Maximum number of alerts retained per user's inbox.
+    std::size_t inbox_capacity;
     linked_list<PendingEvent> pending_events;
 
     long long current_minute;
@@ -98,7 +105,9 @@ private:
 
     bool topic_matches(const std::string& subscribed_topic,
                        const std::string& published_topic) const;
+    void record_alert(const Alert& alert);
 };
+
 
 }
 

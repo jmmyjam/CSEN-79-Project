@@ -6,11 +6,73 @@
 namespace alert_service
 {
 
-AlertService::AlertService()
- : current_minute(0),
-   next_schedule_order(0)
+AlertService::AlertService(std::size_t capacity)
+    : inbox_capacity(capacity),
+      current_minute(0)
 {
 }
+
+
+void AlertService::record_alert(const Alert& alert)
+{
+    // Always keep the full record in history.
+    history_alerts.head_insert(alert);
+
+    // Capacity zero means the inbox stores no alerts.
+    if (inbox_capacity == 0)
+        return;
+
+    // Add the newest alert at the front of the inbox.
+    inbox_alerts.head_insert(alert);
+
+    // Count this user's alerts in the inbox.
+    std::size_t user_count = 0;
+
+    node<Alert>* current = inbox_alerts.get_head();
+
+    while (current != NULL)
+    {
+        if (current->data().user == alert.user)
+            ++user_count;
+
+        current = current->link();
+    }
+
+    // If this user exceeds K, remove their oldest alert.
+    while (user_count > inbox_capacity)
+    {
+        node<Alert>* previous = NULL;
+        node<Alert>* current_node = inbox_alerts.get_head();
+
+        node<Alert>* oldest = NULL;
+        node<Alert>* oldest_previous = NULL;
+
+        // The list is newest first, so the last matching
+        // node is this user's oldest inbox alert.
+        while (current_node != NULL)
+        {
+            if (current_node->data().user == alert.user)
+            {
+                oldest = current_node;
+                oldest_previous = previous;
+            }
+
+            previous = current_node;
+            current_node = current_node->link();
+        }
+
+        if (oldest == NULL)
+            break;
+
+        if (oldest_previous == NULL)
+            inbox_alerts.head_remove();
+        else
+            inbox_alerts.remove(oldest_previous);
+
+        --user_count;
+    }
+}
+
 
 // Check whether a subscription matches a published topic.
 // Example: "news" matches "news/sports".
@@ -152,7 +214,7 @@ void AlertService::publish(
                 new_alert.topic = topic;
                 new_alert.message = message;
 
-                alerts.head_insert(new_alert);
+                record_alert(new_alert);
                 notified_users.head_insert(subscription.user);
 
                 std::cout << "Alert sent to "
@@ -170,7 +232,7 @@ void AlertService::print_inbox(const std::string& user) const
 {
     std::cout << "\nInbox for " << user << ":\n";
 
-    const node<Alert>* current = alerts.get_head();
+    const node<Alert>* current = inbox_alerts.get_head();
     bool found = false;
 
     while (current != NULL)
@@ -197,7 +259,7 @@ void AlertService::print_history(const std::string& user) const
 {
     std::cout << "\nHistory for " << user << ":\n";
 
-    const node<Alert>* current = alerts.get_head();
+    const node<Alert>* current = history_alerts.get_head();
     bool found = false;
 
     while (current != NULL)
@@ -225,7 +287,7 @@ void AlertService::print_stats() const
               << subscriptions.length() << '\n';
 
     std::cout << "Alert count: "
-              << alerts.length() << '\n';
+              << history_alerts.length() << '\n';
 }
 
 
@@ -252,7 +314,7 @@ void AlertService::set_price(
             new_alert.message =
                 "Price dropped to $" + std::to_string(new_price);
 
-            alerts.head_insert(new_alert);
+            record_alert(new_alert);
 
             std::cout << "Price alert sent to "
                       << subscription.user << '\n';
