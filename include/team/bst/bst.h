@@ -12,7 +12,7 @@
 //      item, and every item in its right subtree is greater.
 //   2. many_nodes is the number of nodes in the tree.
 //   3. Every node was allocated with new and is owned by this object.
-//   4. The counters hold the totals across every bst<Item> (for one Item
+//   4. counters holds the totals across every bst<Item> (for one Item
 //      type) since the program started or the last reset_counters().
 
 #ifndef BST_H
@@ -20,7 +20,9 @@
 
 #include <cstdlib>  // Provides size_t and NULL
 #include <iostream> // Provides ostream
+#include "kit/counters.h"
 #include "binary_tree_node.h"
+#include "../linked_list/linked_list.h"
 
 namespace alert_service
 {
@@ -92,23 +94,32 @@ namespace alert_service
         //                  because no node stores its height.
         size_t height() const;
 
+        // void range(const Item &low, const Item &high, linked_list<Item> &result) const
+        //   Postcondition: result's old contents have been removed, and it now
+        //                  holds every item that is at least low and less than
+        //                  high, smallest first. Only the nodes on the way to
+        //                  those items are visited, not the whole tree.
+        //                  Used by PRICE.
+        void range(const Item &low, const Item &high, linked_list<Item> &result) const;
+
+        // bool check_invariants() const
+        //   Postcondition: Returns true if invariants 1 and 2 hold: the items
+        //                  are in search-tree order and many_nodes is the
+        //                  number of nodes. The counters are not changed.
+        //                  Used by the tests.
+        bool check_invariants() const;
+
         // Counter functions
 
-        // static size_t get_comparisons()
-        //   Postcondition: Returns the number of item comparisons made.
-        static size_t get_comparisons();
-
-        // static size_t get_nodes_visited()
-        //   Postcondition: Returns the number of nodes visited while searching.
-        static size_t get_nodes_visited();
-
-        // static size_t get_allocations()
-        //   Postcondition: Returns the number of nodes allocated with new.
-        static size_t get_allocations();
-
-        // static size_t get_deallocations()
-        //   Postcondition: Returns the number of nodes deleted.
-        static size_t get_deallocations();
+        // static const kit::Counters &get_counters()
+        //   Postcondition: Returns the counters (see kit/counters.h):
+        //                  comparisons  - items compared (< and > count once each)
+        //                  visits       - nodes visited while searching
+        //                  allocations  - nodes allocated with new
+        //                  moves        - items copied up into another node
+        //                                 when removing a node with two children
+        //                  extra["deallocations"] - nodes deleted
+        static const kit::Counters &get_counters();
 
         // static void reset_counters()
         //   Postcondition: Every counter is 0. No tree's items are changed.
@@ -123,13 +134,10 @@ namespace alert_service
         binary_tree_node<Item> *root_ptr;
         size_t many_nodes;
 
-        // The counters are static: one shared set for every bst of the same
-        // Item type, so STATS gets the total across the app's one-tree-per-item.
-        // Being static also lets const functions like contains() update them.
-        static size_t comparisons;
-        static size_t nodes_visited;
-        static size_t allocations;
-        static size_t deallocations;
+        // Static: one shared set for every bst of the same Item type, so
+        // STATS gets the total across the app's one-tree-per-item. Being
+        // static also lets const functions like contains() update it.
+        static kit::Counters counters;
 
         // Recursive helpers
 
@@ -161,6 +169,16 @@ namespace alert_service
         //   Postcondition: Every node in the subtree has been deleted and
         //                  subtree_ptr is NULL.
         void clear_tree(binary_tree_node<Item> *&subtree_ptr);
+
+        // bool check_subtree(const binary_tree_node<Item> *subtree_ptr,
+        //                    const Item *&previous_ptr, size_t &count) const
+        //   Postcondition: Returns true if the subtree's items, taken in
+        //                  order, are each greater than the one before,
+        //                  starting from *previous_ptr (if it is not NULL).
+        //                  count has gone up by the subtree's size, and
+        //                  previous_ptr points to the last item checked.
+        bool check_subtree(const binary_tree_node<Item> *subtree_ptr,
+                           const Item *&previous_ptr, size_t &count) const;
     };
 }
 
