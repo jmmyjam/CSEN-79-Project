@@ -1,8 +1,42 @@
-# Team project starter kit
+# Project 2: Subscription Alert Service
+CSEN79, Team 2
+Jimmy, Sathvik, Stepan, Sarah
 
-This kit sets up the build, testing, timing, and test data, so you can spend the week on
-your design. It contains no data structures and no application code. Choosing and building
-those is the assignment.
+# Project Overview
+
+The Subscription Alert Service Project is designed to manage user subscriptions and deliver alerts based on published events, price thresholds, and scheduled delivery times. With our application, it uses hierarchical topics which allows users to subscribe either general or specific categories and allows users to receive notifications from both subscribed topics while preventing duplicate alerts.
+
+A simulated clock allows users to advance time and trigger scheduled notifications without waiting in real time. Users can also manage their subscriptions, access their inboxes, and review their activity history. The project implements three data structures: a singly linked list, a binary search tree, and a hierarchical topic tree. The primary objective is to evaluate how different data structure implementations affect the efficiency of subscription management, event matching, and alert delivery. 
+
+## Team Members and Responsibilities
+
+| Team Member | Role | Responsibilities |
+| --- | --- | --- |
+| Jimmy Lee | Structures Lead | Data structure implementation and interfaces |
+| Sathvik Kumar | App Lead | Command parser and application logic |
+| Stepan Leontev | Benchmark Lead | Workload generation, timing, and performance analysis |
+| Sarah Gupte | Quality Lead | Unit tests, integration tests, sanitizer runs, README, and demo script |
+
+## Application Features
+
+The application is designed to support the following features:
+
+- Hierarchical topic subscriptions
+- Subscription creation, replacement, and removal
+- Immediate event notifications
+- Duplicate alert prevention
+- Price threshold notifications
+- Daily scheduled notifications
+- Recurring scheduled notifications
+- Simulated time advancement
+- User inbox management
+- User activity history
+- Data structure operation counters
+- Swappable data structure implementations
+
+
+
+
 
 ## What's here
 
