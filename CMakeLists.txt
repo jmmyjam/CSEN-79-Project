@@ -60,4 +60,4 @@ enable_testing()
 add_test(NAME unit_tests COMMAND tests)
 
 # Build the benchmark executable.
-add_executable(bench bench/bench.cpp)
+add_executable(bench bench/bench.cpp src/parser.cpp src/app.cpp)
