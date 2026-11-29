@@ -20,7 +20,7 @@ namespace alert_service
         std::string topic;
 
         bool has_price_threshold = false;
-        double price_threshold = 0.0;
+        long long threshold_cents = 0;
 
         // Schedule: "", "at", "below", or "every"
         std::string schedule_type;
@@ -28,7 +28,7 @@ namespace alert_service
 
         // Simulated minute when the next delivery is due.
         long long next_delivery_minute = -1;
-        
+
         // Positive for a recurring delivery. Zero for an unscheduled subscription.
         long long repeat_minutes = 0;
 

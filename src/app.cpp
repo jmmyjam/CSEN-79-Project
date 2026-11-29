@@ -70,7 +70,6 @@ namespace alert_service
                 return;
             }
         }
-        
 
         constexpr long long minutes_per_day = 24 * 60;
 
@@ -104,7 +103,7 @@ namespace alert_service
         new_subscription.user = user;
         new_subscription.topic = topic;
         new_subscription.has_price_threshold = (option == "below");
-        new_subscription.price_threshold = price_cents / 100.0;
+        new_subscription.threshold_cents = price_cents;
         new_subscription.schedule_type = option;
         new_subscription.schedule_value = typed;
         new_subscription.next_delivery_minute = first_due;
@@ -280,7 +279,7 @@ namespace alert_service
 
     // Display the user's inbox.
     // Alerts are stored newest first.
-    void AlertService::print_inbox(const std::string &user) const
+    void AlertService::print_inbox(const std::string &user, bool /* has_count */, long long /* count */) const
     {
         std::cout << "\nInbox for " << user << ":\n";
 
@@ -307,7 +306,7 @@ namespace alert_service
 
     // Display the user's full notification history.
     // For now, history contains the same stored alerts as the inbox.
-    void AlertService::print_history(const std::string &user) const
+    void AlertService::print_history(const std::string &user, bool /* has_count */, long long /* count */) const
     {
         std::cout << "\nHistory for " << user << ":\n";
 
@@ -412,8 +411,8 @@ namespace alert_service
         std::map<SubscriptionKey, DeliveryTime> due;
 
         for (auto *current = subscriptions.get_head();
-            current != nullptr;
-            current = current->link())
+             current != nullptr;
+             current = current->link())
         {
             Subscription sub = current->data();
 

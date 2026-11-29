@@ -17,13 +17,6 @@ int main(int argc, char *argv[])
     long long inbox_size = 10;
     std::string file_name;
 
-    alert_service::AlertService service(2);
-
-    std::cout << "Subscription Alert Service\n";
-    std::cout << "Enter commands (type EXIT to quit).\n";
-
-    while (std::getline(std::cin, line))
-
     // loop to check terminal input for app launch
     for (int i = 1; i < argc; ++i)
     {
@@ -109,7 +102,7 @@ void run_commands(std::istream &in, AlertService &service, bool quiet)
             break;
 
         case CommandType::PRICE:
-            service.set_price(command.topic, command.price_cents / 100.0);
+            service.set_price(command.topic, command.price_cents);
             break;
 
         case CommandType::TICK:
@@ -117,11 +110,11 @@ void run_commands(std::istream &in, AlertService &service, bool quiet)
             break;
 
         case CommandType::INBOX:
-            service.print_inbox(command.user);
+            service.print_inbox(command.user, command.has_count, command.count);
             break;
 
         case CommandType::HISTORY:
-            service.print_history(command.user);
+            service.print_history(command.user, command.has_count, command.count);
             break;
 
         case CommandType::STATS:
