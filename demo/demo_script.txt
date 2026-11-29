@@ -1,0 +1,47 @@
+# demo script - for presentation
+Requirements include: a price drop that alerts the right users, and TICK that fires scheduled deliveries
+
+
+# 1. Subscriptions
+SUB alice news
+SUB alice news/sports
+SUB bob news/sports/soccer
+SUB carol horoscope/leo at 08:00
+SUB dave news/tech every 6
+SUB erin items/phones/pixel-10 below 600.00
+SUB frank items/phones/pixel-10 below 550.00
+SUB gina items/phones/pixel-10 below 600.00
+
+# 2. Hierarchy: alice and bob each get exactly one alert
+PUB news/sports/soccer Final score 2-1
+
+# 3. Price drop. 699: nobody
+PRICE items/phones/pixel-10 699.00
+# 579: erin and gina only
+PRICE items/phones/pixel-10 579.00
+# 549: frank only
+PRICE items/phones/pixel-10 549.00
+
+# 4. Held publications: alice gets tech now, dave and carol wait
+PUB news/tech New compiler released
+PUB horoscope/leo A good day for data structures
+
+# 5. Advance to 06:00: dave's delivery
+TICK 360
+# Advance to 08:00: carol's delivery
+TICK 120
+
+# 6. Unsubscribe is exact: alice still gets sports after leaving news
+UNSUB alice news
+PUB news/sports/soccer Transfer announced
+
+# 7. Unsubscribe cancels held items: dave gets nothing
+PUB news/tech Faster hash maps
+UNSUB dave news/tech
+TICK 360
+
+# 8. Records and counters
+INBOX alice
+HISTORY dave
+STATS
+
