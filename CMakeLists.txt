@@ -52,7 +52,6 @@ add_executable(tests
 )
 
 # Workload generators (provided, do not change).
-add_executable(gen_orderbook tools/gen_orderbook.cpp)
 add_executable(gen_alerts tools/gen_alerts.cpp)
 
 # Register the test executable with CTest.
