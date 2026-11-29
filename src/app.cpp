@@ -1,6 +1,7 @@
 #include <map>
 #include <vector>
 #include <algorithm>
+#include <limits>
 
 #include "../include/team/parser.h"
 #include "../include/team/app.h"
@@ -110,6 +111,21 @@ namespace alert_service
         new_subscription.repeat_minutes = repeat_minutes;
         new_subscription.schedule_order = next_schedule_order++;
 
+        if (new_subscription.has_price_threshold)
+        {
+            const PriceWatch watch{
+                topic,
+                new_subscription.threshold_cents,
+                new_subscription.schedule_order,
+                user
+            };
+
+            if (use_alt)
+                alt_price_watches.insert(watch);
+            else
+                price_watches.insert(watch);
+        }
+
         subscriptions.head_insert(new_subscription);
         // PUB reads this copy. It only uses fields that never change after
         // SUB (user, topic, price flag, schedule_type, schedule_order), so it
@@ -142,6 +158,23 @@ namespace alert_service
         {
             std::cout << "ERROR not subscribed " << user << ' ' << topic << '\n';
             return;
+        }
+
+        const Subscription removed = current->data();
+        if (removed.has_price_threshold)
+        {
+            // Rebuild the same key that SUB inserted.
+            const PriceWatch watch{
+                topic,
+                removed.threshold_cents,
+                removed.schedule_order,
+                user
+            };
+
+            if (use_alt)
+                alt_price_watches.remove(watch);
+            else
+                price_watches.remove(watch);
         }
 
         if (previous == nullptr)
@@ -343,51 +376,67 @@ namespace alert_service
 
         std::cout << "STATS ";
         linked_list<Subscription>::print_counters(std::cout);
+
+        std::cout << "STATS ";
+        if (use_alt)
+            stl_bst<PriceWatch>::print_counters(std::cout);
+        else
+            bst<PriceWatch>::print_counters(std::cout);
     }
 
     void AlertService::set_price(
         const std::string &item,
         long long price_cents)
     {
-        std::string topic = "items/" + item;
+        const auto previous = last_price.find(item);
+        const long long old_price =
+            previous == last_price.end()
+                ? std::numeric_limits<long long>::max()
+                : previous->second;
 
-        node<Subscription> *current = subscriptions.get_head();
-        node<Subscription> *previous = NULL;
+        // Record every change. A rise can make a later drop cross a threshold again.
+        last_price[item] = price_cents;
 
-        while (current != NULL)
+        if (price_cents >= old_price)
+            return;
+
+        // A threshold is crossed exactly when:
+        //     new price < threshold <= old price
+        //
+        // The BST sorts thresholds highest first. Since real subscription orders
+        // start at 0, order -1 sorts before every subscriber at that threshold.
+        // range(low, high) includes low and excludes high.
+        const PriceWatch low{item, old_price, -1, ""};
+        const PriceWatch high{item, price_cents, -1, ""};
+
+        linked_list<PriceWatch> crossed;
+
+        if (use_alt)
+            alt_price_watches.range(low, high, crossed);
+        else
+            price_watches.range(low, high, crossed);
+
+        // The range is already in delivery order, including same-threshold ties.
+        for (auto *current = crossed.get_head();
+            current != nullptr;
+            current = current->link())
         {
-            Subscription subscription = current->data();
+            const PriceWatch watch = current->data();
+            const std::string message =
+                "price " + format_cents(price_cents) +
+                " below " + format_cents(watch.threshold_cents);
 
-            if (subscription.topic == topic &&
-                subscription.has_price_threshold &&
-                price_cents < subscription.threshold_cents)
+            alerts.head_insert(Alert{current_minute, watch.user, item, message});
+
+            if (!quiet)
             {
-                Alert new_alert;
-                new_alert.user = subscription.user;
-                new_alert.topic = topic;
-                new_alert.message =
-                    "Price dropped to $" + std::to_string(price_cents);
-
-                alerts.head_insert(new_alert);
-
-                std::cout << "Price alert sent to "
-                          << subscription.user << '\n';
-
-                if (previous == NULL)
-                    subscriptions.head_remove();
-                else
-                    subscriptions.remove(previous);
-
-                current = (previous == NULL)
-                              ? subscriptions.get_head()
-                              : previous->link();
-            }
-            else
-            {
-                previous = current;
-                current = current->link();
+                std::cout << "ALERT " << format_time(current_minute)
+                        << ' ' << watch.user
+                        << ' ' << item
+                        << ' ' << message << '\n';
             }
         }
+
     }
 
     void AlertService::tick(long long minutes)

@@ -4,6 +4,7 @@
 
 #include <string>
 #include <cstddef>
+#include <map>
 
 #include "linked_list/linked_list.h"
 #include "bst/bst.h"
@@ -71,6 +72,36 @@ namespace alert_service
         }
     };
 
+    // One active SUB <user> <item> below <threshold>.
+    // The tree orders entries exactly as PRICE must deliver them.
+    struct PriceWatch
+    {
+        std::string item;
+        long long threshold_cents = 0;
+        long long order = 0;  // Existing Subscription::schedule_order.
+        std::string user;
+
+        bool operator<(const PriceWatch &other) const
+        {
+            // Keep all subscriptions for the same item together.
+            if (item != other.item)
+                return item < other.item;
+
+            // Higher thresholds deliver first.
+            if (threshold_cents != other.threshold_cents)
+                return threshold_cents > other.threshold_cents;
+
+            // At the same threshold, the earlier SUB delivers first.
+            return order < other.order;
+        }
+
+        // BST uses both < and >.
+        bool operator>(const PriceWatch &other) const
+        {
+            return other < *this;
+        }
+    };
+
     class AlertService
     {
     public:
@@ -106,6 +137,10 @@ namespace alert_service
         linked_list<Subscription> subscriptions;
         linked_list<Alert> alerts;
         linked_list<PendingEvent> pending_events;
+        bst<PriceWatch> price_watches;     
+        stl_bst<PriceWatch> alt_price_watches; 
+        // Stored items with assigned prices
+        std::map<std::string, long long> last_price;
 
         long long current_minute;
         long long next_schedule_order;
