@@ -135,7 +135,11 @@ namespace alert_service
         topic_tree<Subscription> topics;
         stl_topic_tree<Subscription> alt_topics;
         linked_list<Subscription> subscriptions;
-        linked_list<Alert> alerts;
+        // Keeps only the newest K alerts for each user.
+        linked_list<Alert> inbox_alerts;
+        // Keeps every alert, even when it falls out of the inbox.
+        linked_list<Alert> history_alerts;
+        void record_alert(const Alert &alert);
         linked_list<PendingEvent> pending_events;
         bst<PriceWatch> price_watches;     
         stl_bst<PriceWatch> alt_price_watches; 
