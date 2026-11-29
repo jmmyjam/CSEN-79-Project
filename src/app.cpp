@@ -347,7 +347,7 @@ namespace alert_service
 
     void AlertService::set_price(
         const std::string &item,
-        double new_price)
+        long long price_cents)
     {
         std::string topic = "items/" + item;
 
@@ -360,13 +360,13 @@ namespace alert_service
 
             if (subscription.topic == topic &&
                 subscription.has_price_threshold &&
-                new_price < subscription.price_threshold)
+                price_cents < subscription.threshold_cents)
             {
                 Alert new_alert;
                 new_alert.user = subscription.user;
                 new_alert.topic = topic;
                 new_alert.message =
-                    "Price dropped to $" + std::to_string(new_price);
+                    "Price dropped to $" + std::to_string(price_cents);
 
                 alerts.head_insert(new_alert);
 
