@@ -1,0 +1,14 @@
+// add DDRs here:
+One for each data structure
+
+Design Decision Records
+For each core structure, the team writes a half-page Design Decision Record (DDR) with these six parts:
+1. Requirement: what the app must do, in user terms.
+2. Operations and frequency: which operations it needs and roughly how often (for example, 60%
+insert, 30% cancel, 10% sweep).
+3. Candidates: at least two structures that could do the job.
+4. Prediction: the Big-O of each candidate for those operations, and the expected ratio between
+them at N = 100,000.
+5. Measurement: the numbers from M1 to M5 below.
+6. Verdict: the choice, and anything that surprised the team, such as constant factors, cache
+effects, or worst-case input.
