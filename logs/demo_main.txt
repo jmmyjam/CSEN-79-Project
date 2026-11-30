@@ -21,14 +21,14 @@ ALERT D0 08:00 alice news/sports/soccer Transfer announced
 ALERT D0 08:00 bob news/sports/soccer Transfer announced
 OK UNSUB dave news/tech
 TIME D0 14:00
-
-Inbox for alice:
-[news/sports/soccer] Transfer announced
-[news/tech] New compiler released
-[news/sports/soccer] Final score 2-1
-
-History for dave:
-[news/tech] New compiler released
+ALERT D0 00:00 alice news/sports/soccer Final score 2-1
+ALERT D0 00:00 alice news/tech New compiler released
+ALERT D0 08:00 alice news/sports/soccer Transfer announced
+END
+D0 00:00 SUB news/tech every 6
+D0 06:00 ALERT news/tech New compiler released
+D0 08:00 UNSUB news/tech
+END
 STATS topic_tree: comparisons=37 visits=37 allocations=10 moves=0
-STATS linked_list: comparisons=0 visits=0 allocations=16 moves=0 deallocations=4
+STATS linked_list: comparisons=0 visits=48 allocations=16 moves=0 deallocations=4
 STATS bst: comparisons=17 visits=10 allocations=3 moves=0
