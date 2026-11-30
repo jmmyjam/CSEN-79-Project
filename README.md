@@ -1,20 +1,21 @@
 # Project 2: Subscription Alert Service
+
 CSEN79, Team 2
 
 # Project Overview
 
 The Subscription Alert Service Project is designed to manage user subscriptions and deliver alerts based on published events, price thresholds, and scheduled delivery times. With our application, it uses hierarchical topics which allows users to subscribe either general or specific categories and allows users to receive notifications from both subscribed topics while preventing duplicate alerts.
 
-A simulated clock allows users to advance time and trigger scheduled notifications without waiting in real time. Users can also manage their subscriptions, access their inboxes, and review their activity history. The project implements three data structures: a singly linked list, a binary search tree, and a hierarchical topic tree. The primary objective is to evaluate how different data structure implementations affect the efficiency of subscription management, event matching, and alert delivery. 
+A simulated clock allows users to advance time and trigger scheduled notifications without waiting in real time. Users can also manage their subscriptions, access their inboxes, and review their activity history. The project implements three data structures: a singly linked list, a binary search tree, and a hierarchical topic tree. The primary objective is to evaluate how different data structure implementations affect the efficiency of subscription management, event matching, and alert delivery.
 
 ## Team
 
-| Team Member | Role | Responsibilities |
-| --- | --- | --- |
-| Jimmy Lee | Structures Lead | Data structure implementation and interfaces |
-| Sathvik Kumar | App Lead | Command parser and application logic |
-| Stepan Leontev | Benchmark Lead | Workload generation, timing, and performance analysis |
-| Sarah Gupte | Quality Lead | Unit tests, integration tests, sanitizer runs, README, and demo script |
+| Team Member    | Role            | Responsibilities                                                       |
+| -------------- | --------------- | ---------------------------------------------------------------------- |
+| Jimmy Lee      | Structures Lead | Data structure implementation and interfaces                           |
+| Sathvik Kumar  | App Lead        | Command parser and application logic                                   |
+| Stepan Leontev | Benchmark Lead  | Workload generation, timing, and performance analysis                  |
+| Sarah Gupte    | Quality Lead    | Unit tests, integration tests, sanitizer runs, README, and demo script |
 
 ## Build
 
@@ -53,45 +54,48 @@ cmake --build build-fast -j
 ./build/app < samples/p2_demo.txt
 ```
 
-To choose which data structures the app uses:
+To swap a hand-built structure for its STL version:
 
 ```sh
-./build/app --impl=main < samples/p2_demo.txt
-./build/app --impl=alt  < samples/p2_demo.txt
+./build/app --impl=alt   < samples/p2_demo.txt   # price thresholds: std::set instead of bst
+./build/app --topics=alt < samples/p2_demo.txt   # topics: std::map instead of topic_tree
 ```
 
-| Flag | Meaning | Default |
-| --- | --- | --- |
-| `--impl=main` or `--impl=alt` | Choose the core structures | `main` |
-| `--inbox K` | Alerts kept in each user's inbox | 10 |
-| `--quiet` | Print only `STATS` lines | off |
+The output is the same in every mode. Only the `STATS` counters differ.
+
+| Flag                              | Meaning                                                                                      | Default |
+| --------------------------------- | -------------------------------------------------------------------------------------------- | ------- |
+| `--impl=main` or `--impl=alt`     | Price thresholds: hand-built `bst`, or `stl_bst` (`std::set`)                                | `main`  |
+| `--topics=main` or `--topics=alt` | Topic matching: hand-built `topic_tree`, or `stl_topic_tree` (`std::map` keyed by full path) | `main`  |
+| `--inbox K`                       | Alerts kept in each user's inbox                                                             | 10      |
+| `--quiet`                         | Print only `STATS` lines                                                                     | off     |
 
 Commands: `SUB`, `UNSUB`, `PUB`, `PRICE`, `TICK`, `INBOX`, `HISTORY`, `STATS`.
 
-## Data Structures 
+## Data Structures
 
-| Hand-built structure | Used for | `--impl=alt` replaces it with | Header location |
-| --- | --- | --- | --- |
-| Singly linked list | Subscriptions, alerts, pending events and topic subscribers | [TODO] | `include/team/linked_list/` |
-| Binary search tree | Price thresholds | [TODO] located in `include/team/stl_bst.h` | `include/team/bst/` |
-| Topic tree | Hierarchical subscription matching | [TODO] located in `include/team/stl_topic_tree.h` | `include/team/topic_tree/` |
+| Hand-built structure | Used for                                                    | `--impl=alt` replaces it with                     | Header location             |
+| -------------------- | ----------------------------------------------------------- | ------------------------------------------------- | --------------------------- |
+| Singly linked list   | Subscriptions, alerts, pending events and topic subscribers | [TODO]                                            | `include/team/linked_list/` |
+| Binary search tree   | Price thresholds                                            | [TODO] located in `include/team/stl_bst.h`        | `include/team/bst/`         |
+| Topic tree           | Hierarchical subscription matching                          | [TODO] located in `include/team/stl_topic_tree.h` | `include/team/topic_tree/`  |
 
 ## Repository Layout
 
-| Path | What it is |
-| --- | --- |
-| `README.md` | Build, run and usage instructions (root) |
+| Path               | What it is                                  |
+| ------------------ | ------------------------------------------- |
+| `README.md`        | Build, run and usage instructions (root)    |
 | `CONTRIBUTIONS.md` | Each member's contribution statement (root) |
-| `CMakeLists.txt` | Build configuration (root) |
-| `include/team` | Data structure and application headers |
-| `src/` | Application source |
-| `tests/` | Unit and integration tests |
-| `bench/` | Benchmark program |
-| `tools/` | Workload generators |
-| `results/` | Benchmark CSV and plots |
-| `logs/` | Sanitizer logs |
-| `docs/` | Output format and Design Decision Records |
-| `demo/` | Demo script |
+| `CMakeLists.txt`   | Build configuration (root)                  |
+| `include/team`     | Data structure and application headers      |
+| `src/`             | Application source                          |
+| `tests/`           | Unit and integration tests                  |
+| `bench/`           | Benchmark program                           |
+| `tools/`           | Workload generators                         |
+| `results/`         | Benchmark CSV and plots                     |
+| `logs/`            | Sanitizer logs                              |
+| `docs/`            | Output format and Design Decision Records   |
+| `demo/`            | Demo script                                 |
 
 ## Testing
 
@@ -104,6 +108,7 @@ cmake -S . -B build
 cmake --build build --target tests -j
 ./build/tests
 ```
+
 The test suite covers:
 
 - Linked list operations, memory management, and invariants
@@ -136,7 +141,8 @@ cmake --build build --target app -j
 ./build/app --inbox 2 < tests/scripts/inbox_history.txt | diff -u tests/scripts/inbox_history.expected.txt -
 
 ```
-** The output should be empty since diff indicates that the actual output matches the expected output
+
+\*\* The output should be empty since diff indicates that the actual output matches the expected output
 
 ## Sanitizer Testing
 
@@ -148,16 +154,16 @@ cmake --build build-asan --target tests app -j
 ./build-asan/tests
 ./build-asan/app < samples/p2_demo.txt
 ```
-** All testing reports and sanitizer logs are stored in the logs/directory
 
+\*\* All testing reports and sanitizer logs are stored in the logs/directory
 
 ## Workloads
 
-| Workload | Description |
-| --- | --- |
-| W1 | Realistic: topic popularity follows a Zipf curve |
-| W2 | Hot topic: half of all subscriptions on one topic |
-| W3 | Price storm: many thresholds on one item, price falling |
+| Workload | Description                                             |
+| -------- | ------------------------------------------------------- |
+| W1       | Realistic: topic popularity follows a Zipf curve        |
+| W2       | Hot topic: half of all subscriptions on one topic       |
+| W3       | Price storm: many thresholds on one item, price falling |
 
 ```sh
 ./build/gen_alerts --workload W1 --subs 100000 --events 10000 --seed 42 > w1.txt
@@ -226,6 +232,7 @@ and inbox eviction. Start a full run only when sufficient machine time is availa
   This is retained structure storage, not peak process memory.
 
 ## Demo
+
 The demo script is located at demo/demo_script.txt
 
 ```sh

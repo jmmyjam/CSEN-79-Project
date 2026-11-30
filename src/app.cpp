@@ -22,66 +22,38 @@ namespace alert_service
         next_schedule_order = 0;
     }
 
-    void AlertService::record_alert(const Alert& alert)
+    // Every alert goes through here so history and inbox stay in step.
+    void AlertService::record_alert(const Alert &alert)
     {
-        // Always keep the full record in history.
-        history_alerts.head_insert(alert);
+        const std::string time = format_time(alert.minute);
+        record_history(alert.user, time + " ALERT " + alert.topic + " " + alert.message);
 
-        // Capacity zero means the inbox stores no alerts.
+        // main rejects K <= 0, but bench and tests can build an AlertService directly.
         if (inbox_size <= 0)
             return;
 
-        // Add the newest alert at the front of the inbox.
-        inbox_alerts.head_insert(alert);
+        linked_list<std::string> &inbox = inboxes[alert.user];
+        const std::string line = "ALERT " + time + " " + alert.user + " " +
+                                 alert.topic + " " + alert.message;
 
-        // Count this user's alerts in the inbox.
-        std::size_t user_count = 0;
+        if (inbox.empty())
+            inbox.head_insert(line);
+        else
+            inbox.insert(inbox.get_tail(), line);
 
-        node<Alert>* current = inbox_alerts.get_head();
+        // Oldest first, so the alert that falls out is always the head.
+        if (static_cast<long long>(inbox.length()) > inbox_size)
+            inbox.head_remove();
+    }
 
-        while (current != NULL)
-        {
-            linked_list<Alert>::count_visit();
-            if (current->data().user == alert.user)
-                ++user_count;
+    void AlertService::record_history(const std::string &user, const std::string &line)
+    {
+        linked_list<std::string> &events = histories[user];
 
-            current = current->link();
-        }
-
-        // If this user exceeds K, remove their oldest alert.
-        while (user_count > static_cast<std::size_t>(inbox_size))
-        {
-            node<Alert>* previous = NULL;
-            node<Alert>* current_node = inbox_alerts.get_head();
-
-            node<Alert>* oldest = NULL;
-            node<Alert>* oldest_previous = NULL;
-
-            // The list is newest first, so the last matching
-            // node is this user's oldest inbox alert.
-            while (current_node != NULL)
-            {
-                linked_list<Alert>::count_visit();
-                if (current_node->data().user == alert.user)
-                {
-                    oldest = current_node;
-                    oldest_previous = previous;
-                }
-
-                previous = current_node;
-                current_node = current_node->link();
-            }
-
-            if (oldest == NULL)
-                break;
-
-            if (oldest_previous == NULL)
-                inbox_alerts.head_remove();
-            else
-                inbox_alerts.remove(oldest_previous);
-
-            --user_count;
-        }
+        if (events.empty())
+            events.head_insert(line);
+        else
+            events.insert(events.get_tail(), line);
     }
 
     topic_node<Subscription> *AlertService::find_or_create_topic(const std::string &topic)
@@ -182,8 +154,7 @@ namespace alert_service
                 topic,
                 new_subscription.threshold_cents,
                 new_subscription.schedule_order,
-                user
-            };
+                user};
 
             if (use_alt)
                 alt_price_watches.insert(watch);
@@ -196,6 +167,11 @@ namespace alert_service
         // SUB (user, topic, price flag, schedule_type, schedule_order), so it
         // cannot drift from the copy tick() updates in subscriptions.
         topic_ptr->subscribers().head_insert(new_subscription);
+
+        std::string line = format_time(current_minute) + " SUB " + topic;
+        if (!typed.empty())
+            line += " " + typed;
+        record_history(user, line);
 
         if (!quiet)
             std::cout << "OK SUB " << user << ' ' << topic << '\n';
@@ -236,8 +212,7 @@ namespace alert_service
                 topic,
                 removed.threshold_cents,
                 removed.schedule_order,
-                user
-            };
+                user};
 
             if (use_alt)
                 alt_price_watches.remove(watch);
@@ -301,6 +276,8 @@ namespace alert_service
 
             event_node = next;
         }
+
+        record_history(user, format_time(current_minute) + " UNSUB " + topic);
 
         if (!quiet)
             std::cout << "OK UNSUB " << user << ' ' << topic << '\n';
@@ -381,68 +358,52 @@ namespace alert_service
 
             if (!quiet)
                 std::cout << "ALERT " << format_time(alert.minute) << ' '
-                      << alert.user << ' ' << alert.topic << ' '
-                      << alert.message << '\n';
+                          << alert.user << ' ' << alert.topic << ' '
+                          << alert.message << '\n';
         }
     }
 
-    // Display the user's inbox.
-    // Alerts are stored newest first.
-    void AlertService::print_inbox(const std::string &user, bool /* has_count */, long long /* count */) const
+    // The list is oldest first, so the last n lines are the ones left after
+    // skipping the first length - n. The walk still runs under --quiet so the
+    // benchmarks measure what INBOX and HISTORY really cost.
+    static void print_last(const linked_list<std::string> &lines, long long n, bool quiet)
     {
-        if (!quiet)
-            std::cout << "\nInbox for " << user << ":\n";
+        long long skip = static_cast<long long>(lines.length()) - n;
 
-        const node<Alert> *current = inbox_alerts.get_head();
-        bool found = false;
-
-        while (current != NULL)
+        for (const node<std::string> *cursor = lines.get_head();
+             cursor != NULL; cursor = cursor->link())
         {
-            linked_list<Alert>::count_visit();
-            Alert alert = current->data();
-
-            if (alert.user == user)
-            {
-                if (!quiet)
-                    std::cout << "[" << alert.topic << "] "
-                          << alert.message << '\n';
-                found = true;
-            }
-
-            current = current->link();
+            linked_list<std::string>::count_visit();
+            if (skip > 0)
+                --skip;
+            else if (!quiet)
+                std::cout << cursor->data() << '\n';
         }
-
-        if (!found && !quiet)
-            std::cout << "No alerts.\n";
     }
 
-    // Display the user's full notification history.
-    void AlertService::print_history(const std::string &user, bool /* has_count */, long long /* count */) const
+    void AlertService::print_inbox(const std::string &user, bool has_count, long long count) const
     {
+        const auto found = inboxes.find(user);
+
+        if (found != inboxes.end())
+            print_last(found->second, has_count ? count : inbox_size, quiet);
+
         if (!quiet)
-            std::cout << "\nHistory for " << user << ":\n";
+            std::cout << "END\n";
+    }
 
-        const node<Alert> *current = history_alerts.get_head();
-        bool found = false;
+    void AlertService::print_history(const std::string &user, bool has_count, long long count) const
+    {
+        const auto found = histories.find(user);
 
-        while (current != NULL)
+        if (found != histories.end())
         {
-            linked_list<Alert>::count_visit();
-            Alert alert = current->data();
-
-            if (alert.user == user)
-            {
-                if (!quiet)
-                    std::cout << "[" << alert.topic << "] "
-                          << alert.message << '\n';
-                found = true;
-            }
-
-            current = current->link();
+            const linked_list<std::string> &events = found->second;
+            print_last(events, has_count ? count : static_cast<long long>(events.length()), quiet);
         }
 
-        if (!found && !quiet)
-            std::cout << "No history.\n";
+        if (!quiet)
+            std::cout << "END\n";
     }
 
     // Display basic linked-list statistics.
@@ -499,8 +460,8 @@ namespace alert_service
 
         // The range is already in delivery order, including same-threshold ties.
         for (auto *current = crossed.get_head();
-            current != nullptr;
-            current = current->link())
+             current != nullptr;
+             current = current->link())
         {
             linked_list<PriceWatch>::count_visit();
             const PriceWatch watch = current->data();
@@ -513,12 +474,11 @@ namespace alert_service
             if (!quiet)
             {
                 std::cout << "ALERT " << format_time(current_minute)
-                        << ' ' << watch.user
-                        << ' ' << item
-                        << ' ' << message << '\n';
+                          << ' ' << watch.user
+                          << ' ' << item
+                          << ' ' << message << '\n';
             }
         }
-
     }
 
     void AlertService::tick(long long minutes)
@@ -620,8 +580,8 @@ namespace alert_service
             record_alert(alert);
             if (!quiet)
                 std::cout << "ALERT " << format_time(alert.minute) << ' '
-                      << alert.user << ' ' << alert.topic << ' '
-                      << alert.message << '\n';
+                          << alert.user << ' ' << alert.topic << ' '
+                          << alert.message << '\n';
         }
 
         current_minute = new_time;

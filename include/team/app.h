@@ -78,7 +78,7 @@ namespace alert_service
     {
         std::string item;
         long long threshold_cents = 0;
-        long long order = 0;  // Existing Subscription::schedule_order.
+        long long order = 0; // Existing Subscription::schedule_order.
         std::string user;
 
         bool operator<(const PriceWatch &other) const
@@ -135,14 +135,16 @@ namespace alert_service
         topic_tree<Subscription> topics;
         stl_topic_tree<Subscription> alt_topics;
         linked_list<Subscription> subscriptions;
-        // Keeps only the newest K alerts for each user.
-        linked_list<Alert> inbox_alerts;
-        // Keeps every alert, even when it falls out of the inbox.
-        linked_list<Alert> history_alerts;
+        // One list per user, oldest first, so INBOX and HISTORY only walk that
+        // user's own lines (RUBRIC requires this for HISTORY). The lines are
+        // stored already formatted because they never change once written.
+        std::map<std::string, linked_list<std::string>> inboxes;
+        std::map<std::string, linked_list<std::string>> histories;
         void record_alert(const Alert &alert);
+        void record_history(const std::string &user, const std::string &line);
         linked_list<PendingEvent> pending_events;
-        bst<PriceWatch> price_watches;     
-        stl_bst<PriceWatch> alt_price_watches; 
+        bst<PriceWatch> price_watches;
+        stl_bst<PriceWatch> alt_price_watches;
         // Stored items with assigned prices
         std::map<std::string, long long> last_price;
 
