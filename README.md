@@ -50,15 +50,19 @@ cmake --build build-fast -j
 
 ## Run
 
+Run the application using the provided sample input:
+
 ```sh
 ./build/app < samples/p2_demo.txt
 ```
 
-To swap a hand-built structure for its STL version:
+The application supports four combinations of custom and STL-backed data structures:
 
 ```sh
-./build/app --impl=alt   < samples/p2_demo.txt   # price thresholds: std::set instead of bst
-./build/app --topics=alt < samples/p2_demo.txt   # topics: std::map instead of topic_tree
+./build/app --impl=main --topics=main < samples/p2_demo.txt
+./build/app --impl=alt --topics=main < samples/p2_demo.txt
+./build/app --impl=main --topics=alt < samples/p2_demo.txt
+./build/app --impl=alt --topics=alt < samples/p2_demo.txt
 ```
 
 The output is the same in every mode. Only the `STATS` counters differ.
@@ -67,18 +71,24 @@ The output is the same in every mode. Only the `STATS` counters differ.
 | --------------------------------- | -------------------------------------------------------------------------------------------- | ------- |
 | `--impl=main` or `--impl=alt`     | Price thresholds: hand-built `bst`, or `stl_bst` (`std::set`)                                | `main`  |
 | `--topics=main` or `--topics=alt` | Topic matching: hand-built `topic_tree`, or `stl_topic_tree` (`std::map` keyed by full path) | `main`  |
-| `--inbox K`                       | Alerts kept in each user's inbox                                                             | 10      |
-| `--quiet`                         | Print only `STATS` lines                                                                     | off     |
+| `--inbox K`                       | Max alerts kept in each user's inbox                                                             | 10      |
+| `--quiet`                         | Suppress normal applications, print only `STATS` lines                                                                     | off     |
 
 Commands: `SUB`, `UNSUB`, `PUB`, `PRICE`, `TICK`, `INBOX`, `HISTORY`, `STATS`.
+
+** Command syntax and expected output are documented in docs/OUTPUT_FORMAT.md
 
 ## Data Structures
 
 | Hand-built structure | Used for                                                    | `--impl=alt` replaces it with                     | Header location             |
 | -------------------- | ----------------------------------------------------------- | ------------------------------------------------- | --------------------------- |
-| Singly linked list   | Subscriptions, alerts, pending events and topic subscribers | [TODO]                                            | `include/team/linked_list/` |
-| Binary search tree   | Price thresholds                                            | [TODO] located in `include/team/stl_bst.h`        | `include/team/bst/`         |
-| Topic tree           | Hierarchical subscription matching                          | [TODO] located in `include/team/stl_topic_tree.h` | `include/team/topic_tree/`  |
+| Singly linked list   | Subscriptions, alerts, pending events and topic subscribers | (`std::list`) for memory comparison                                           | `include/team/linked_list/` |
+| Binary search tree   | Price thresholds                                            | (`std::set`) through --impl=alt      | `include/team/bst/`         |
+| Topic tree           | Hierarchical subscription matching                          | (`std::map`) through --topics=alt | `include/team/topic_tree/`  |
+
+
+The STL alternative implementations for the binary search tree and topic tree are located in include/team/stl_bst.h and include/team/stl_topic_tree.h
+
 
 ## Repository Layout
 
@@ -89,11 +99,13 @@ Commands: `SUB`, `UNSUB`, `PUB`, `PRICE`, `TICK`, `INBOX`, `HISTORY`, `STATS`.
 | `CMakeLists.txt`   | Build configuration (root)                  |
 | `include/team`     | Data structure and application headers      |
 | `src/`             | Application source                          |
-| `tests/`           | Unit and integration tests                  |
+| `tests/`           | Unit and application tests                  |
+| `tests/scripts/`   | Regression command scripts and expected outputs |
 | `bench/`           | Benchmark program                           |
 | `tools/`           | Workload generators                         |
 | `results/`         | Benchmark CSV and plots                     |
-| `logs/`            | Sanitizer logs                              |
+| `logs/`            | Unit test, sanitizer, regression, and implementation comparison logs |
+| `samples/`.        | Provided sample commands and expected outputs |
 | `docs/`            | Output format and Design Decision Records   |
 | `demo/`            | Demo script                                 |
 
@@ -107,6 +119,12 @@ Run all unit tests (build the project first):
 cmake -S . -B build
 cmake --build build --target tests -j
 ./build/tests
+```
+This is to save the results to a log file:
+
+```sh
+mkdir -p logs
+./build/tests --out=logs/unit_tests.txt
 ```
 
 The test suite covers:
@@ -140,22 +158,35 @@ cmake --build build --target app -j
 
 ./build/app --inbox 2 < tests/scripts/inbox_history.txt | diff -u tests/scripts/inbox_history.expected.txt -
 
+./build/app < samples/p2_demo.txt | grep -v '^STATS' | diff -u samples/p2_demo.expected.txt -
+
 ```
 
-\*\* The output should be empty since diff indicates that the actual output matches the expected output
+An empty diff indicates that the actual application output matches the expected output. Any differences indicate discrepancies that require problem solving.
 
 ## Sanitizer Testing
 
 AddressSanitizer and UndefinedBehaviorSanitizer are used to detect memory errors and undefined behavior.
 
 ```sh
+mkdir -p logs
+
 cmake -S . -B build-asan -DSANITIZE=ON
 cmake --build build-asan --target tests app -j
-./build-asan/tests
-./build-asan/app < samples/p2_demo.txt
+
+./build-asan/tests --out=logs/asan_tests.txt > logs/asan_tests_runtime.txt 2>&1
+
+./build-asan/app --quiet < samples/p2_demo.txt > logs/asan_app.txt 2>&1
 ```
 
-\*\* All testing reports and sanitizer logs are stored in the logs/directory
+The sanitizer reports are stored in:
+
+- logs/asan_tests.txt — unit test results under sanitizers.
+
+- logs/asan_tests_runtime.txt — runtime diagnostics from sanitizer-enabled tests.
+
+- logs/asan_app.txt — sanitizer-enabled application output and diagnostics.
+
 
 ## Workloads
 
@@ -239,3 +270,4 @@ The demo script is located at demo/demo_script.txt
 ./build/app --impl=main --topics=main < demo/demo_script.txt
 ./build/app --impl=alt --topics=alt < demo/demo_script.txt
 ```
+The demonstration illustrates hierarchical subscription matching, duplicate alert prevention, price threshold crossings, daily and recurring scheduled deliveries, unsubscribe behavior, inbox and history records, and operation statistics.
