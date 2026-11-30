@@ -95,7 +95,7 @@ Commands: `SUB`, `UNSUB`, `PUB`, `PRICE`, `TICK`, `INBOX`, `HISTORY`, `STATS`.
 
 ## Testing
 
-##Unit Tests:
+## Unit Tests:
 
 Run all unit tests (build the project first):
 
