@@ -115,7 +115,7 @@ TEST_CASE("AlertService starts empty")
     AlertService service;
 
     service.print_inbox("alice");
-    CHECK(contains_text(capture.str(), "No alerts."));
+    CHECK(capture.str() == "END\n");
 }
 
 TEST_CASE("AlertService adds a subscription")
