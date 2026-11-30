@@ -140,6 +140,8 @@ namespace alert_service
         //                  allocations  - nodes allocated with new
         //                  extra["deallocations"] - nodes deleted
         static const kit::Counters &get_counters();
+        // Traversals in the service also examine nodes through get_head()/link().
+        static void count_visit() { KIT_COUNT(counters, visits); }
 
         // static void reset_counters()
         //   Postcondition: Every counter is 0. No list's nodes are changed.

@@ -96,8 +96,8 @@ namespace alert_service
     // turn the military time input into pure minutes 08:00 > 480
     inline bool parse_clock(const std::string &text, long long &minute_of_day)
     {
-        long long hours;
-        long long minutes;
+        long long hours = 0;
+        long long minutes = 0;
 
         if (text.length() != 5 || text[2] != ':')
             return false;

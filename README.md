@@ -148,22 +148,65 @@ mkdir -p logs
 ./build/gen_alerts --workload W3 --subs 100000 --events 10000 --seed 42 > w3.txt
 ```
 
-Sizes and seeds used for the reported results: [TODO]
+## Benchmarks (M1–M5)
 
-## Benchmarks
-
-Operation counts come from `build`. Timings use a build with counters off:
+The benchmark suite is prepared for a future run. Record the team's DDR predictions **before**
+collecting data. From the repository root, use CMake, a C++17 GCC/Clang toolchain, and Python 3.8+.
+Build only the targets needed for the benchmarks:
 
 ```sh
-cmake -S . -B build-fast -DCOUNTERS=OFF
-cmake --build build-fast -j
-[TODO: exact benchmark command]
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCOUNTERS=ON -DSANITIZE=OFF
+cmake --build build --target bench gen_alerts -j
+cmake -S . -B build-fast -DCMAKE_BUILD_TYPE=Release -DCOUNTERS=OFF -DSANITIZE=OFF
+cmake --build build-fast --target bench -j
 ```
 
-- Timings are the median of 5 runs, with input loaded before timing and no printing.
-- Raw results: `results/results.csv`
-- Plots: `results/plots/`
-- Machine: SCU ECC
+When ready to **take measurements**, run the following on the measurement machine.
+List the measurement machine in your report. The second command requires Matplotlib.
+It reads the saved measurements without replaying the workload.
+
+```sh
+python bench/benchmark_suite.py run --seed 42
+python bench/benchmark_suite.py plot
+```
+
+The default matrix uses W1 (Zipf), W2 (hot topic), and W3 (price storm) at
+N = 1,000, 10,000, 100,000 and 1,000,000 initial subscriptions, plus N/10 events.
+The same generated command file is used for every variant of a given cell.
+`gen_alerts` writes commands using the syntax in `docs/OUTPUT_FORMAT.md`.
+The C++ harness uses the application parser and rejects malformed workload lines before
+replay. To check a generated file without collecting metrics, run
+`./build/bench validate workload.txt`. Benchmark replays use quiet mode and write
+measurement CSVs separately from application output.
+The suite records the seed, SHA-256, machine, compiler, and flags, then releases the temporary scripts.
+Use `--sizes 1000` for a later pilot. Use `--output DIRECTORY` on both commands for a separate
+run. Large runs can be expensive: the current app scans lists for duplicate subscriptions
+and inbox eviction. Start a full run only when sufficient machine time is available.
+
+- **M1** — `results/commands.csv` contains counts, mean and maximum comparisons and visits
+  per observed command type, plus allocations and moves. Counters are sampled around each
+  command in a separate replay. Visits include explicit app traversals of linked-list nodes.
+  Counts describe instrumented operations; STL internals do not expose comparison counts.
+- **M2** — `results/results.csv` is the kit CSV: its `n` is the actual number of replayed
+  commands used to calculate ns/command. `scaling.csv` adds the subscription count used
+  on the plot axis, input identity and counts per command. Timings use a fresh quiet service,
+  pre-parsed commands, one discarded warm-up, then the median of five steady-clock replays.
+  Building and destroying the service, collecting counters, and writing output are untimed.
+- **M3** — On each identical input the baseline uses both hand-built trees. `price-alt`
+  changes only the price BST to the set wrapper, and `topics-alt` changes only the topic
+  tree to the map wrapper. The plot command writes labeled M2 and M3 PNGs under `results/plots/`.
+- **M4** — `worst_case.csv` compares W2 and W3 to W1 at the same N and implementation.
+  W2 concentrates subscribers on one topic; W3 concentrates thresholds on one item and
+  repeatedly changes its price. Use the observed ratios and M1 command maxima to explain
+  which stressor hurts the chosen structure most; either stressor can be faster than W1.
+- **M5** — `memory.csv` records retained bytes, elements and bytes/element after the
+  generated initial SUB phase for each workload. An isolated allocation-counting executable
+  built from the memory-probe section of `bench/bench.cpp` populates each structure with that workload's data. It includes the container object,
+  allocated nodes/links, attached records and owned strings; allocator metadata, unused OS
+  pages, the parsed input, and measurement bookkeeping are excluded. The denominators
+  are price watches (BST vs set), named topics including attached subscribers (tree vs map),
+  and subscriptions (linked list vs std::list). Empty structures have a blank ratio.
+  This is retained structure storage, not peak process memory.
 
 ## Demo
 

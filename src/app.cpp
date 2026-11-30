@@ -41,6 +41,7 @@ namespace alert_service
 
         while (current != NULL)
         {
+            linked_list<Alert>::count_visit();
             if (current->data().user == alert.user)
                 ++user_count;
 
@@ -60,6 +61,7 @@ namespace alert_service
             // node is this user's oldest inbox alert.
             while (current_node != NULL)
             {
+                linked_list<Alert>::count_visit();
                 if (current_node->data().user == alert.user)
                 {
                     oldest = current_node;
@@ -125,9 +127,11 @@ namespace alert_service
         for (node<Subscription> *cursor = topic_ptr->subscribers().get_head();
              cursor != NULL; cursor = cursor->link())
         {
+            linked_list<Subscription>::count_visit();
             if (cursor->data().user == user)
             {
-                std::cout << "ERROR already subscribed " << user << ' ' << topic << std::endl;
+                if (!quiet)
+                    std::cout << "ERROR already subscribed " << user << ' ' << topic << std::endl;
                 return;
             }
         }
@@ -152,7 +156,8 @@ namespace alert_service
             // The parser rejects zero; check here for direct calls as well.
             if (every_hours <= 0)
             {
-                std::cout << "ERROR bad command\n";
+                if (!quiet)
+                    std::cout << "ERROR bad command\n";
                 return;
             }
 
@@ -192,7 +197,8 @@ namespace alert_service
         // cannot drift from the copy tick() updates in subscriptions.
         topic_ptr->subscribers().head_insert(new_subscription);
 
-        std::cout << "OK SUB " << user << ' ' << topic << '\n';
+        if (!quiet)
+            std::cout << "OK SUB " << user << ' ' << topic << '\n';
     }
 
     // Remove only the exact user/topic subscription.
@@ -206,6 +212,7 @@ namespace alert_service
 
         while (current != nullptr)
         {
+            linked_list<Subscription>::count_visit();
             const Subscription sub = current->data();
             if (sub.user == user && sub.topic == topic)
                 break;
@@ -216,7 +223,8 @@ namespace alert_service
 
         if (current == nullptr)
         {
-            std::cout << "ERROR not subscribed " << user << ' ' << topic << '\n';
+            if (!quiet)
+                std::cout << "ERROR not subscribed " << user << ' ' << topic << '\n';
             return;
         }
 
@@ -247,8 +255,11 @@ namespace alert_service
         node<Subscription> *before = NULL;
         node<Subscription> *cursor = topic_ptr->subscribers().get_head();
 
-        while (cursor != NULL && cursor->data().user != user)
+        while (cursor != NULL)
         {
+            linked_list<Subscription>::count_visit();
+            if (cursor->data().user == user)
+                break;
             before = cursor;
             cursor = cursor->link();
         }
@@ -268,6 +279,7 @@ namespace alert_service
 
         while (event_node != nullptr)
         {
+            linked_list<PendingEvent>::count_visit();
             const PendingEvent event = event_node->data();
 
             // Save the next node before removal, which deletes event_node.
@@ -290,7 +302,8 @@ namespace alert_service
             event_node = next;
         }
 
-        std::cout << "OK UNSUB " << user << ' ' << topic << '\n';
+        if (!quiet)
+            std::cout << "OK UNSUB " << user << ' ' << topic << '\n';
     }
 
     // Publish a message to matching subscribers.
@@ -310,9 +323,11 @@ namespace alert_service
         for (node<topic_node<Subscription> *> *topic_cursor = path.get_head();
              topic_cursor != NULL; topic_cursor = topic_cursor->link())
         {
+            linked_list<topic_node<Subscription> *>::count_visit();
             for (node<Subscription> *cursor = topic_cursor->data()->subscribers().get_head();
                  cursor != NULL; cursor = cursor->link())
             {
+                linked_list<Subscription>::count_visit();
                 const Subscription sub = cursor->data();
 
                 if (sub.has_price_threshold)
@@ -364,7 +379,8 @@ namespace alert_service
             alert.message = message;
             record_alert(alert);
 
-            std::cout << "ALERT " << format_time(alert.minute) << ' '
+            if (!quiet)
+                std::cout << "ALERT " << format_time(alert.minute) << ' '
                       << alert.user << ' ' << alert.topic << ' '
                       << alert.message << '\n';
         }
@@ -374,18 +390,21 @@ namespace alert_service
     // Alerts are stored newest first.
     void AlertService::print_inbox(const std::string &user, bool /* has_count */, long long /* count */) const
     {
-        std::cout << "\nInbox for " << user << ":\n";
+        if (!quiet)
+            std::cout << "\nInbox for " << user << ":\n";
 
         const node<Alert> *current = inbox_alerts.get_head();
         bool found = false;
 
         while (current != NULL)
         {
+            linked_list<Alert>::count_visit();
             Alert alert = current->data();
 
             if (alert.user == user)
             {
-                std::cout << "[" << alert.topic << "] "
+                if (!quiet)
+                    std::cout << "[" << alert.topic << "] "
                           << alert.message << '\n';
                 found = true;
             }
@@ -393,25 +412,28 @@ namespace alert_service
             current = current->link();
         }
 
-        if (!found)
+        if (!found && !quiet)
             std::cout << "No alerts.\n";
     }
 
     // Display the user's full notification history.
     void AlertService::print_history(const std::string &user, bool /* has_count */, long long /* count */) const
     {
-        std::cout << "\nHistory for " << user << ":\n";
+        if (!quiet)
+            std::cout << "\nHistory for " << user << ":\n";
 
         const node<Alert> *current = history_alerts.get_head();
         bool found = false;
 
         while (current != NULL)
         {
+            linked_list<Alert>::count_visit();
             Alert alert = current->data();
 
             if (alert.user == user)
             {
-                std::cout << "[" << alert.topic << "] "
+                if (!quiet)
+                    std::cout << "[" << alert.topic << "] "
                           << alert.message << '\n';
                 found = true;
             }
@@ -419,7 +441,7 @@ namespace alert_service
             current = current->link();
         }
 
-        if (!found)
+        if (!found && !quiet)
             std::cout << "No history.\n";
     }
 
@@ -480,6 +502,7 @@ namespace alert_service
             current != nullptr;
             current = current->link())
         {
+            linked_list<PriceWatch>::count_visit();
             const PriceWatch watch = current->data();
             const std::string message =
                 "price " + format_cents(price_cents) +
@@ -502,7 +525,8 @@ namespace alert_service
     {
         if (minutes < 0)
         {
-            std::cout << "TICK cannot be negative.\n";
+            if (!quiet)
+                std::cout << "TICK cannot be negative.\n";
             return;
         }
 
@@ -522,6 +546,7 @@ namespace alert_service
              current != nullptr;
              current = current->link())
         {
+            linked_list<Subscription>::count_visit();
             Subscription sub = current->data();
 
             if (sub.repeat_minutes == 0 || sub.next_delivery_minute > new_time)
@@ -554,6 +579,7 @@ namespace alert_service
 
             while (current)
             {
+                linked_list<PendingEvent>::count_visit();
                 const PendingEvent event = current->data();
                 auto *next = current->link();
                 const auto match = due.find({event.user, event.subscription_topic});
@@ -592,13 +618,15 @@ namespace alert_service
                               delivery.event.message};
 
             record_alert(alert);
-            std::cout << "ALERT " << format_time(alert.minute) << ' '
+            if (!quiet)
+                std::cout << "ALERT " << format_time(alert.minute) << ' '
                       << alert.user << ' ' << alert.topic << ' '
                       << alert.message << '\n';
         }
 
         current_minute = new_time;
-        std::cout << "TIME " << format_time(current_minute) << '\n';
+        if (!quiet)
+            std::cout << "TIME " << format_time(current_minute) << '\n';
     }
 
 }
