@@ -11,6 +11,8 @@ Implemented most of `SUB` scheduling logic: one-time `at HH:MM` and recurring `e
 
 For the benchmarking part, expanded the C++ harness and developed a Python suite to generate and replay workloads and collect operation-count, timing, and memory measurements. The suite compares the baseline data structures with STL-backed alternatives, records results in CSV files, and generates plots across several workloads. Added benchmark scaffolding and updated the README with instructions for building and running the experiments.
 
-Finally, helped maintain the project integritiy, cleareing out extraneous files and fixed errors in the documentation.
+Finally, helped maintain the project integrity, clearing out extraneous files and fixed errors in the documentation.
 
-# **Sathvik Kumar** - 
+# **Sathvik Kumar** - App Lead
+
+I built the primary application and developed its central functionality, while designing and integrating the command parser and main application loop, enabling users to interact with the service through commands. I developed the SUB and UNSUB commands for managing user subscriptions, including hierarchical topic support, as well as the PUB command for publishing messages and notifying users subscribed to matching topics. I introduced basic duplicate-notification prevention so that users would not receive multiple alerts for the same event through different matching subscriptions. I also developed the PRICE command for price-based alerts, including verifying whether a price falls strictly below a user's threshold and deleting the subscription after the alert is triggered. Additionally, implemented the INBOX, HISTORY, and STATS commands, enabling users to review their notifications and activity, connecting the application to the provided linked-list data structure starter kit and implemented the simulated clock and TICK command, which advances time and displays the current day and time. I also started implementing inbox capacity K by keeping inbox notifications separate from notification history and adding logic to restrict the number of alerts retained in each user's inbox.
