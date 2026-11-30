@@ -1,6 +1,6 @@
 # Project 2: Subscription Alert Service
 
-CSEN79, Team 2
+CSEN79, Team 4
 
 # Project Overview
 
