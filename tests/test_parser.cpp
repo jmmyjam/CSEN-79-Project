@@ -1,7 +1,7 @@
 // Quality Lead - Parser File Unit Tests
 
 #include "doctest/doctest.h"
-#include "../src/parser.h"
+#include "../include/team/parser.h"
 #include <string>
 
 // Forward declaration because parser.h currently

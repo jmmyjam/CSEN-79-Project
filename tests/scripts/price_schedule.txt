@@ -1,0 +1,35 @@
+# Price threshold subscriptions
+SUB alice phone below 600.00
+SUB bob phone below 550.00
+SUB carol phone below 600.00
+
+# No alerts above thresholds
+PRICE phone 700.00
+
+# Alice and Carol receive alerts
+PRICE phone 580.00
+
+# Only Bob receives an alert
+PRICE phone 540.00
+
+# Price rises and crosses thresholds again
+PRICE phone 650.00
+PRICE phone 570.00
+
+# Scheduled subscriptions
+SUB dave news/tech every 6
+SUB erin news/sports at 08:00
+
+PUB news/tech New compiler
+PUB news/sports Final score
+
+# Deliver Dave's alert
+TICK 360
+
+# Deliver Erin's alert
+TICK 120
+
+# Cancel pending delivery
+PUB news/tech Another update
+UNSUB dave news/tech
+TICK 240

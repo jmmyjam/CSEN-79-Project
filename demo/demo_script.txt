@@ -1,5 +1,5 @@
 # demo script - for presentation
-Requirements include: a price drop that alerts the right users, and TICK that fires scheduled deliveries
+# Requirements include: a price drop that alerts the right users, and TICK that fires scheduled deliveries
 
 
 # 1. Subscriptions

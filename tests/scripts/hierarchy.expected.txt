@@ -1,0 +1,11 @@
+OK SUB alice news
+OK SUB alice news/sports
+OK SUB bob news/sports/soccer
+ERROR already subscribed alice news
+ALERT D0 00:00 alice news/sports/soccer Final score
+ALERT D0 00:00 bob news/sports/soccer Final score
+ALERT D0 00:00 alice news/world World update
+OK UNSUB alice news
+ALERT D0 00:00 alice news/sports/soccer Transfer announced
+ALERT D0 00:00 bob news/sports/soccer Transfer announced
+ERROR not subscribed alice news

@@ -1,7 +1,7 @@
 // Quality Lead - Topic Tree Unit Tests
 
 #include "doctest/doctest.h"
-#include "../data_structures/topic_tree/topic_tree.h"
+#include "../include/team/topic_tree/topic_tree.h"
 #include <string>
 
 using namespace alert_service;

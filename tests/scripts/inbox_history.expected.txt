@@ -1,0 +1,27 @@
+OK SUB alice news
+OK SUB bob news
+ALERT D0 00:00 alice news First update
+ALERT D0 00:00 bob news First update
+TIME D0 01:00
+ALERT D0 01:00 alice news Second update
+ALERT D0 01:00 bob news Second update
+TIME D0 02:00
+ALERT D0 02:00 alice news Third update
+ALERT D0 02:00 bob news Third update
+ALERT D0 01:00 alice news Second update
+ALERT D0 02:00 alice news Third update
+END
+ALERT D0 02:00 alice news Third update
+END
+OK UNSUB alice news
+D0 00:00 SUB news
+D0 00:00 ALERT news First update
+D0 01:00 ALERT news Second update
+D0 02:00 ALERT news Third update
+D0 02:00 UNSUB news
+END
+D0 02:00 ALERT news Third update
+D0 02:00 UNSUB news
+END
+END
+END

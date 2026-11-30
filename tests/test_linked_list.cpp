@@ -1,7 +1,7 @@
 //Quality Lead - Linked List Unit Tests
 
 #include "doctest/doctest.h"
-#include "../data_structures/linked_list/linked_list.h"
+#include "../include/team/linked_list/linked_list.h"
 
 using namespace alert_service;
 
@@ -352,7 +352,7 @@ TEST_CASE("Linked list assignment operator")
 
     SUBCASE("Self-assignment")
     {
-        original = original;
+        auto& self = original; original = self;
 
         CHECK(original.length() == 2);
 
@@ -400,6 +400,20 @@ TEST_CASE("Linked list const accessors")
     CHECK(read_only.locate(3) == nullptr);
 }
 
+// Helper function to safely retrieve the deallocation count.
+// Return zero if the counter does not exist yet.
+static std::uint64_t get_deallocation_count()
+{
+    const auto& extra = linked_list<int>::get_counters().extra;
+
+    auto it = extra.find("deallocations");
+
+    if (it == extra.end())
+        return 0;
+
+    return it->second;
+}
+
 // Test #13: Allocation and deallocation counters.
 TEST_CASE("Linked list memory counters")
 {
@@ -411,24 +425,25 @@ TEST_CASE("Linked list memory counters")
         list.head_insert(10);
         list.head_insert(20);
 
-        CHECK(linked_list<int>::get_allocations() == 2);
-        CHECK(linked_list<int>::get_deallocations() == 0);
+        CHECK(linked_list<int>::get_counters().allocations == 2);
+        CHECK(get_deallocation_count() == 0);
 
         list.head_remove();
 
-        CHECK(linked_list<int>::get_deallocations() == 1);
+        CHECK(get_deallocation_count() == 1);
     }
 
     // The destructor should delete the remaining node.
-    CHECK(linked_list<int>::get_allocations() == 2);
-    CHECK(linked_list<int>::get_deallocations() == 2);
+    CHECK(linked_list<int>::get_counters().allocations == 2);
+    CHECK(get_deallocation_count() == 2);
 
+    // Verify that resetting clears all counters.
     linked_list<int>::reset_counters();
 
-    CHECK(linked_list<int>::get_allocations() == 0);
-    CHECK(linked_list<int>::get_deallocations() == 0);
-    CHECK(linked_list<int>::get_comparisons() == 0);
-    CHECK(linked_list<int>::get_nodes_visited() == 0);
+    CHECK(linked_list<int>::get_counters().allocations == 0);
+    CHECK(get_deallocation_count() == 0);
+    CHECK(linked_list<int>::get_counters().comparisons == 0);
+    CHECK(linked_list<int>::get_counters().visits == 0);
 }
 
 // Test #14: Search operation counters.
@@ -445,6 +460,6 @@ TEST_CASE("Linked list search counters")
     // Searching for 30 requires visiting all three nodes.
     REQUIRE(list.search(30) != nullptr);
 
-    CHECK(linked_list<int>::get_comparisons() == 3);
-    CHECK(linked_list<int>::get_nodes_visited() == 3);
+    CHECK(linked_list<int>::get_counters().comparisons == 3);
+    CHECK(linked_list<int>::get_counters().visits == 3);
 }

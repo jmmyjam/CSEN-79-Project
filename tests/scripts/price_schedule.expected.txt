@@ -1,0 +1,16 @@
+OK SUB alice phone
+OK SUB bob phone
+OK SUB carol phone
+ALERT D0 00:00 alice phone price 580.00 below 600.00
+ALERT D0 00:00 carol phone price 580.00 below 600.00
+ALERT D0 00:00 bob phone price 540.00 below 550.00
+ALERT D0 00:00 alice phone price 570.00 below 600.00
+ALERT D0 00:00 carol phone price 570.00 below 600.00
+OK SUB dave news/tech
+OK SUB erin news/sports
+ALERT D0 06:00 dave news/tech New compiler
+TIME D0 06:00
+ALERT D0 08:00 erin news/sports Final score
+TIME D0 08:00
+OK UNSUB dave news/tech
+TIME D0 12:00

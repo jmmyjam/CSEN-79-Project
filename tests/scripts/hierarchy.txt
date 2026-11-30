@@ -1,0 +1,10 @@
+# Test hierarchical subscriptions and duplicate prevention
+SUB alice news
+SUB alice news/sports
+SUB bob news/sports/soccer
+SUB alice news
+PUB news/sports/soccer Final score
+PUB news/world World update
+UNSUB alice news
+PUB news/sports/soccer Transfer announced
+UNSUB alice news

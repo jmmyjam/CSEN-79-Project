@@ -2,7 +2,7 @@
 // Quality Lead - Binary Search Tree Unit Tests
 
 #include "doctest/doctest.h"
-#include "../data_structures/bst/bst.h"
+#include "../include/team/bst/bst.h"
 
 using namespace alert_service;
 
@@ -487,7 +487,7 @@ TEST_CASE("BST assignment operator")
 
     SUBCASE("Self-assignment")
     {
-        original = original;
+        auto& self = original; original = self;
 
         CHECK(original.size() == 3);
         CHECK(original.contains(50));

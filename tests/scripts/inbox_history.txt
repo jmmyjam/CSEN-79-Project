@@ -1,0 +1,25 @@
+# Create subscriptions
+SUB alice news
+SUB bob news
+
+# Generate three alerts
+PUB news First update
+TICK 60
+PUB news Second update
+TICK 60
+PUB news Third update
+
+# Test inbox capacity and optional count
+INBOX alice
+INBOX alice 1
+
+# Remove subscription
+UNSUB alice news
+
+# Test complete history and optional count
+HISTORY alice
+HISTORY alice 2
+
+# Test empty records
+INBOX carol
+HISTORY carol
