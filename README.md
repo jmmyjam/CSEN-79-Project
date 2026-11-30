@@ -93,46 +93,63 @@ Commands: `SUB`, `UNSUB`, `PUB`, `PRICE`, `TICK`, `INBOX`, `HISTORY`, `STATS`.
 | `docs/` | Output format and Design Decision Records |
 | `demo/` | Demo script |
 
-## Test
+## Testing
+
+##Unit Tests:
 
 Run all unit tests (build the project first):
 
 ```sh
+cmake -S . -B build
+cmake --build build --target tests -j
 ./build/tests
 ```
+The test suite covers:
 
-To run one test file:
+- Linked list operations, memory management, and invariants
+
+- Binary search tree operations and invariants
+
+- Hierarchical topic tree operations
+
+- Command parsing and input validation
+
+- Subscription management and hierarchical matching
+
+- Price thresholds and scheduled alert delivery
+
+- Inbox capacity, chronological ordering, and history
+
+- Quiet mode and statistics
+
+## Regression Testing
+
+Regression scripts compare actual application output against expected output based on docs/OUTPUT_FORMAT.md.
 
 ```sh
-./build/tests --source-file="*test_bst.cpp"
+cmake --build build --target app -j
+
+./build/app < tests/scripts/hierarchy.txt | diff -u tests/scripts/hierarchy.expected.txt -
+
+./build/app < tests/scripts/price_schedule.txt | diff -u tests/scripts/price_schedule.expected.txt -
+
+./build/app --inbox 2 < tests/scripts/inbox_history.txt | diff -u tests/scripts/inbox_history.expected.txt -
+
 ```
+** The output should be empty since diff indicates that the actual output matches the expected output
 
-Check the sample output (no `diff` output means a match):
+## Sanitizer Testing
 
-```sh
-./build/app < samples/p2_demo.txt | grep -v '^STATS' | diff - samples/p2_demo.expected.txt
-```
-
-Check that both implementations give the same output:
-
-```sh
-./build/app --impl=main < samples/p2_demo.txt | grep -v '^STATS' > main_out.txt
-./build/app --impl=alt  < samples/p2_demo.txt | grep -v '^STATS' > alt_out.txt
-diff main_out.txt alt_out.txt
-```
-
-## Memory check
-
-Runs the tests and app with AddressSanitizer and UndefinedBehaviorSanitizer and saves the logs.
+AddressSanitizer and UndefinedBehaviorSanitizer are used to detect memory errors and undefined behavior.
 
 ```sh
 cmake -S . -B build-asan -DSANITIZE=ON
-cmake --build build-asan -j
-mkdir -p logs
-./build-asan/tests > logs/asan_tests.txt 2>&1
-./build-asan/app --impl=main < samples/p2_demo.txt > logs/asan_app_main.txt 2>&1
-./build-asan/app --impl=alt  < samples/p2_demo.txt > logs/asan_app_alt.txt 2>&1
+cmake --build build-asan --target tests app -j
+./build-asan/tests
+./build-asan/app < samples/p2_demo.txt
 ```
+** All testing reports and sanitizer logs are stored in the logs/directory
+
 
 ## Workloads
 
@@ -209,8 +226,9 @@ and inbox eviction. Start a full run only when sufficient machine time is availa
   This is retained structure storage, not peak process memory.
 
 ## Demo
+The demo script is located at demo/demo_script.txt
 
 ```sh
-./build/app --impl=main < demo/demo.txt
-./build/app --impl=alt  < demo/demo.txt
+./build/app --impl=main --topics=main < demo/demo_script.txt
+./build/app --impl=alt --topics=alt < demo/demo_script.txt
 ```
