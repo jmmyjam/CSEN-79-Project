@@ -421,8 +421,17 @@ namespace alert_service
         else
             topic_tree<Subscription>::print_counters(std::cout);
 
+        // Each linked_list<Item> type keeps its own static counters, so add
+        // up every list type the app uses (the same set bench.cpp totals).
+        kit::Counters lists;
+        lists += linked_list<Subscription>::get_counters();
+        lists += linked_list<std::string>::get_counters();
+        lists += linked_list<PendingEvent>::get_counters();
+        lists += linked_list<PriceWatch>::get_counters();
+        lists += linked_list<topic_node<Subscription> *>::get_counters();
+        lists += linked_list<const binary_tree_node<PriceWatch> *>::get_counters();
         std::cout << "STATS ";
-        linked_list<Subscription>::print_counters(std::cout);
+        lists.print(std::cout, "linked_list");
 
         std::cout << "STATS ";
         if (use_alt)
