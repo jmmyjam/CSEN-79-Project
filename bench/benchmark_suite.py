@@ -61,6 +61,14 @@ def read_build_info(build):
             "release_flags": cache["CMAKE_CXX_FLAGS_RELEASE"], "path": str(build.resolve()), "compiler_path": cache["CMAKE_CXX_COMPILER"]}
 
 
+def event_count(spec, subscription_count):
+    # --events is a fixed count such as 1000, or n/10 for one event per ten
+    # initial subscriptions.
+    if spec.lower() == "n/10":
+        return max(1, subscription_count // 10)
+    return int(spec)
+
+
 def run_suite(args):
     counter_executable = find_executable(args.count_build, "bench")
     timing_executable = find_executable(args.fast_build, "bench")
@@ -93,7 +101,7 @@ def run_suite(args):
         for subscription_count in args.sizes:
             for workload in WORKLOADS:
                 print(f"{workload}, N={subscription_count:,}", flush=True)
-                events = 1000 #max(1, subscription_count // 10)
+                events = event_count(args.events, subscription_count)
                 with script.open("wb") as stream:
                     subprocess.run([generator_executable, "--workload", workload, "--subs", str(subscription_count),
                                     "--events", str(events), "--seed", str(args.seed)],
@@ -177,6 +185,8 @@ if __name__ == "__main__":
     collect.add_argument("--output", type=Path, default=Path("results"))
     collect.add_argument("--seed", type=int, default=42)
     collect.add_argument("--sizes", type=int, nargs="+", default=SIZES)
+    collect.add_argument("--events", default="1000",
+                         help="events per workload: a fixed count (default 1000) or n/10")
     charts = modes.add_parser("plot")
     charts.add_argument("--output", type=Path, default=Path("results"))
     args = parser.parse_args()
@@ -185,4 +195,6 @@ if __name__ == "__main__":
     else:
         if not all(n > 0 for n in args.sizes):
             parser.error("sizes must be positive")
+        if args.events.lower() != "n/10" and not (args.events.isdigit() and int(args.events) > 0):
+            parser.error("--events must be a positive number or n/10")
         run_suite(args)

@@ -106,7 +106,7 @@ The app also uses two standard library containers as indexes around these struct
 | `tests/scripts/`   | Regression command scripts and expected outputs                       |
 | `bench/`           | Benchmark program                                                     |
 | `tools/`           | Workload generators                                                   |
-| `results/`         | Earlier benchmark run: N/10 events, N up to 100,000, measured before the UNSUB/TICK change |
+| `results/`         | Supporting benchmark run: N/10 events, N up to 100,000, current code |
 | `results-fixed/`   | Main benchmark results: 1,000 events at every N up to 1,000,000, current code |
 | `logs/`            | Unit test, sanitizer, regression, and implementation comparison logs  |
 | `samples/`         | Provided sample commands and expected outputs                         |
@@ -228,16 +228,26 @@ python3 bench/benchmark_suite.py run --seed 42 --output results-fixed
 python3 bench/benchmark_suite.py plot --output results-fixed
 ```
 
-Measurement machine for `results-fixed/` (also recorded in `results-fixed/machine.json`):
+The supporting N/10 run in `results/` was produced with:
+
+```sh
+python3 bench/benchmark_suite.py run --seed 42 --events n/10 --sizes 1000 10000 100000 --output results
+python3 bench/benchmark_suite.py plot --output results
+```
+
+`--events` sets the number of events in each generated workload: a fixed count (default 1000)
+or `n/10`. The suite refuses to write into a folder that already holds results, so use a fresh
+`--output` folder for a new run.
+
+Measurement machine for both folders (also recorded in each folder's `machine.json`):
 MacBook Pro, Apple silicon (arm64), 10 logical CPUs, macOS 26.5.2, Apple clang 21.0.0, `-O2`.
 
 The default matrix uses W1 (Zipf), W2 (hot topic), and W3 (price storm) at
 N = 1,000, 10,000, 100,000 and 1,000,000 initial subscriptions, plus 1,000 events at every size
-(`events = 1000` in `bench/benchmark_suite.py`), so that only N changes between sizes. An earlier
-run used N/10 events, but then the number of alerts grows roughly with N squared (N/10 PUBs, each
-reaching a share of N subscribers), and HISTORY must keep every alert, so N = 1,000,000 needed far
-more memory than the measurement machine has. That earlier run, up to N = 100,000 and on the code
-before the UNSUB/TICK change, is kept in `results/`.
+(the default `--events 1000`), so that only N changes between sizes. With N/10 events the number
+of alerts grows roughly with N squared (N/10 PUBs, each reaching a share of N subscribers), and
+HISTORY must keep every alert, so N = 1,000,000 needs far more memory than the measurement machine
+has. The N/10 run therefore stops at N = 100,000 and is kept in `results/` as supporting data.
 The same generated command file is used for every variant of a given cell.
 `gen_alerts` writes commands using the syntax in `docs/OUTPUT_FORMAT.md`.
 The C++ harness uses the application parser and rejects malformed workload lines before
