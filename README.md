@@ -106,8 +106,7 @@ The app also uses two standard library containers as indexes around these struct
 | `tests/scripts/`   | Regression command scripts and expected outputs                       |
 | `bench/`           | Benchmark program                                                     |
 | `tools/`           | Workload generators                                                   |
-| `results/`         | Supporting benchmark run: N/10 events, N up to 100,000, current code |
-| `results-fixed/`   | Main benchmark results: 1,000 events at every N up to 1,000,000, current code |
+| `results-fixed/`   | Main benchmark results + plots: 1,000 events at every N up to 1,000,000, current code |
 | `logs/`            | Unit test, sanitizer, regression, and implementation comparison logs  |
 | `samples/`         | Provided sample commands and expected outputs                         |
 | `docs/`            | Output format and Design Decision Records                             |
