@@ -7,6 +7,7 @@
 #include <map>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 
 #include "linked_list/linked_list.h"
 #include "bst/bst.h"
@@ -29,7 +30,9 @@ namespace alert_service
         std::string schedule_type;
         std::string schedule_value;
 
-        // Simulated minute when the next delivery is due.
+        // Simulated minute of the first delivery. Later deliveries follow
+        // every repeat_minutes, so this never changes after SUB; see
+        // next_delivery_after() in app.cpp.
         long long next_delivery_minute = -1;
 
         // Positive for a recurring delivery. Zero for an unscheduled subscription.
@@ -136,12 +139,12 @@ namespace alert_service
         long long inbox_size;
         topic_tree<Subscription> topics;
         stl_topic_tree<Subscription> alt_topics;
-        linked_list<Subscription> subscriptions;
-        // Non-owning pointers to scheduled entries in subscriptions.
-        std::unordered_set<node<Subscription> *> scheduled_subscriptions;
-        // Both topic implementations keep topic node addresses stable.
+        // For each topic, user -> that user's node in the topic's subscriber
+        // list. SUB checks for a duplicate and UNSUB finds the node to delete
+        // with hash lookups instead of walking the list. Both topic
+        // implementations keep topic node addresses stable.
         std::unordered_map<const topic_node<Subscription> *,
-                           std::unordered_set<std::string>> users_by_topic;
+                           std::unordered_map<std::string, node<Subscription> *>> users_by_topic;
         // One list per user, oldest first, so INBOX and HISTORY only walk that
         // user's own lines (RUBRIC requires this for HISTORY). The lines are
         // stored already formatted because they never change once written.
@@ -149,7 +152,12 @@ namespace alert_service
         std::map<std::string, linked_list<std::string>> histories;
         void record_alert(const Alert &alert);
         void record_history(const std::string &user, const std::string &line);
-        linked_list<PendingEvent> pending_events;
+        // (due minute, schedule_order) -> publications held for that one
+        // delivery, in publish order. The map is sorted in exactly the order
+        // TICK must fire deliveries, so TICK only touches batches that are
+        // due, and UNSUB cancels a subscription's held publications by
+        // erasing one key.
+        std::map<std::pair<long long, long long>, linked_list<PendingEvent>> held;
         bst<PriceWatch> price_watches;
         stl_bst<PriceWatch> alt_price_watches;
         // Stored items with assigned prices

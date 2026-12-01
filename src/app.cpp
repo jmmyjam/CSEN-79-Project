@@ -79,6 +79,18 @@ namespace alert_service
             topics.path_nodes(topic, result);
     }
 
+    // The first delivery of a scheduled subscription strictly after now.
+    // TICK has already fired every delivery at or before now, so this is the
+    // delivery a publication made now waits for. Only called for "at" and
+    // "every" subscriptions, so repeat_minutes is never 0.
+    static long long next_delivery_after(const Subscription &sub, long long now)
+    {
+        if (sub.next_delivery_minute > now)
+            return sub.next_delivery_minute;
+        const long long passed = (now - sub.next_delivery_minute) / sub.repeat_minutes + 1;
+        return sub.next_delivery_minute + passed * sub.repeat_minutes;
+    }
+
     // Add a subscription and reject duplicate users on the same topic.
 
     void AlertService::subscribe(
@@ -155,15 +167,9 @@ namespace alert_service
                 price_watches.insert(watch);
         }
 
-        subscriptions.head_insert(new_subscription);
-        if (new_subscription.repeat_minutes > 0)
-            scheduled_subscriptions.insert(subscriptions.get_head());
-
-        // PUB reads this copy. It only uses fields that never change after
-        // SUB (user, topic, price flag, schedule_type, schedule_order), so it
-        // cannot drift from the copy tick() updates in subscriptions.
+        // The only copy of the subscription. Nothing in it changes after SUB.
         topic_ptr->subscribers().head_insert(new_subscription);
-        users_by_topic[topic_ptr].insert(user);
+        users_by_topic[topic_ptr][user] = topic_ptr->subscribers().get_head();
 
         std::string line = format_time(current_minute) + " SUB " + topic;
         if (!typed.empty())
@@ -175,33 +181,29 @@ namespace alert_service
     }
 
     // Remove only the exact user/topic subscription.
+    //
+    // No list is walked: the index gives the subscription's node directly,
+    // and deleting it takes O(1) (see below).
     void AlertService::unsubscribe(
         const std::string &user,
         const std::string &topic)
     {
-        // Find the exact subscription and keep its predecessor for removal.
-        node<Subscription> *previous = nullptr;
-        auto *current = subscriptions.get_head();
-
-        while (current != nullptr)
-        {
-            linked_list<Subscription>::count_visit();
-            const Subscription sub = current->data();
-            if (sub.user == user && sub.topic == topic)
-                break;
-
-            previous = current;
-            current = current->link();
-        }
-
-        if (current == nullptr)
+        topic_node<Subscription> *topic_ptr = find_topic(topic);
+        auto indexed_topic = topic_ptr == NULL ? users_by_topic.end()
+                                               : users_by_topic.find(topic_ptr);
+        if (indexed_topic == users_by_topic.end() ||
+            indexed_topic->second.count(user) == 0)
         {
             if (!quiet)
                 std::cout << "ERROR not subscribed " << user << ' ' << topic << '\n';
             return;
         }
 
-        const Subscription removed = current->data();
+        std::unordered_map<std::string, node<Subscription> *> &users = indexed_topic->second;
+        node<Subscription> *target = users[user];
+        // A copy, not a reference: set_data below may overwrite this node.
+        const Subscription removed = target->data();
+
         if (removed.has_price_threshold)
         {
             // Rebuild the same key that SUB inserted.
@@ -217,70 +219,30 @@ namespace alert_service
                 price_watches.remove(watch);
         }
 
+        // Every held publication of this subscription waits for its next
+        // delivery after now (earlier ones have already fired), so this one
+        // key holds all of them.
         if (removed.repeat_minutes > 0)
-            scheduled_subscriptions.erase(current);
+            held.erase({next_delivery_after(removed, current_minute), removed.schedule_order});
 
-        if (previous == nullptr)
-            subscriptions.head_remove();
-        else
-            subscriptions.remove(previous);
-
-        // Remove the copy that subscribe() put in the topic tree.
-        topic_node<Subscription> *topic_ptr = find_topic(topic);
-        node<Subscription> *before = NULL;
-        node<Subscription> *cursor = topic_ptr->subscribers().get_head();
-
-        while (cursor != NULL)
+        // Deleting from a singly linked list normally needs the node before
+        // the target, and finding it means walking the list. PUB does not
+        // depend on the order of a topic's subscribers (it sorts its matches
+        // by schedule_order), so instead the head's subscription is copied
+        // into the target node and the head node is deleted (Main & Savitch,
+        // bag::erase_one). The moved subscription's index entry is updated.
+        linked_list<Subscription> &subscribers = topic_ptr->subscribers();
+        node<Subscription> *head = subscribers.get_head();
+        if (target != head)
         {
-            linked_list<Subscription>::count_visit();
-            if (cursor->data().user == user)
-                break;
-            before = cursor;
-            cursor = cursor->link();
+            target->set_data(head->data());
+            users[target->data().user] = target;
         }
+        subscribers.head_remove();
 
-        if (cursor != NULL)
-        {
-            if (before == NULL)
-                topic_ptr->subscribers().head_remove();
-            else
-                topic_ptr->subscribers().remove(before);
-
-            auto &users = users_by_topic.at(topic_ptr);
-            users.erase(user);
-            if (users.empty())
-                users_by_topic.erase(topic_ptr);
-        }
-
-        // Cancel publications held by this subscription. The published topic
-        // may be a child path, so match against subscription_topic.
-        node<PendingEvent> *previous_event = nullptr;
-        auto *event_node = pending_events.get_head();
-
-        while (event_node != nullptr)
-        {
-            linked_list<PendingEvent>::count_visit();
-            const PendingEvent event = event_node->data();
-
-            // Save the next node before removal, which deletes event_node.
-            auto *next = event_node->link();
-
-            if (event.user == user && event.subscription_topic == topic)
-            {
-                if (previous_event == nullptr)
-                    pending_events.head_remove();
-                else
-                    pending_events.remove(previous_event);
-
-                // Keep the predecessor in place for consecutive removals.
-            }
-            else
-            {
-                previous_event = event_node;
-            }
-
-            event_node = next;
-        }
+        users.erase(user);
+        if (users.empty())
+            users_by_topic.erase(indexed_topic);
 
         record_history(user, format_time(current_minute) + " UNSUB " + topic);
 
@@ -344,11 +306,15 @@ namespace alert_service
             {
                 const PendingEvent event{sub.user, sub.topic, topic, message};
 
-                auto *tail = pending_events.get_tail();
-                if (tail != nullptr)
-                    pending_events.insert(tail, event);
+                // The first PUB before a delivery creates its batch; later
+                // ones add to the end of it.
+                linked_list<PendingEvent> &batch =
+                    held[{next_delivery_after(sub, current_minute), sub.schedule_order}];
+
+                if (batch.empty())
+                    batch.head_insert(event);
                 else
-                    pending_events.head_insert(event);
+                    batch.insert(batch.get_tail(), event);
 
                 continue;
             }
@@ -506,94 +472,30 @@ namespace alert_service
 
         const long long new_time = current_minute + minutes;
 
-        using SubscriptionKey = std::pair<std::string, std::string>;
-
-        struct DeliveryTime
+        // held is sorted by (due minute, schedule_order), which is exactly the
+        // firing order, so stop at the first batch that is not due yet. Each
+        // batch is already in publish order. A scheduled delivery with nothing
+        // held has no batch and prints nothing, so it costs nothing here.
+        while (!held.empty() && held.begin()->first.first <= new_time)
         {
-            long long minute;
-            long long order;
-        };
+            const long long due = held.begin()->first.first;
+            const linked_list<PendingEvent> &batch = held.begin()->second;
 
-        std::map<SubscriptionKey, DeliveryTime> due;
-
-        for (auto *current : scheduled_subscriptions)
-        {
-            linked_list<Subscription>::count_visit();
-            Subscription sub = current->data();
-
-            if (sub.next_delivery_minute > new_time)
-                continue;
-
-            // Save the first due time so the queued alerts get the correct timestamp.
-            due.emplace(SubscriptionKey{sub.user, sub.topic},
-                        DeliveryTime{sub.next_delivery_minute, sub.schedule_order});
-
-            // All queued publications go out at the first due time. No PUB commands
-            // can arrive during this TICK, so skip the remaining empty intervals.
-            const long long intervals =
-                (new_time - sub.next_delivery_minute) / sub.repeat_minutes + 1;
-
-            sub.next_delivery_minute += intervals * sub.repeat_minutes;
-            current->set_data(sub);
-        }
-
-        struct Delivery
-        {
-            DeliveryTime time;
-            PendingEvent event;
-        };
-        std::vector<Delivery> deliveries;
-
-        if (!due.empty())
-        {
-            node<PendingEvent> *previous = nullptr;
-            auto *current = pending_events.get_head();
-
-            while (current)
+            for (const node<PendingEvent> *cursor = batch.get_head();
+                 cursor != NULL; cursor = cursor->link())
             {
                 linked_list<PendingEvent>::count_visit();
-                const PendingEvent event = current->data();
-                auto *next = current->link();
-                const auto match = due.find({event.user, event.subscription_topic});
+                const PendingEvent event = cursor->data();
+                const Alert alert{due, event.user, event.published_topic, event.message};
 
-                if (match != due.end())
-                {
-                    deliveries.push_back({match->second, event});
-                    if (previous)
-                        pending_events.remove(previous);
-                    else
-                        pending_events.head_remove();
-                }
-                else
-                {
-                    previous = current;
-                }
-
-                current = next;
+                record_alert(alert);
+                if (!quiet)
+                    std::cout << "ALERT " << format_time(alert.minute) << ' '
+                              << alert.user << ' ' << alert.topic << ' '
+                              << alert.message << '\n';
             }
-        }
 
-        // Equal keys are publications for the same subscription. Stable sorting keeps those publications in their original order
-        std::stable_sort(deliveries.begin(), deliveries.end(),
-                         [](const Delivery &a, const Delivery &b)
-                         {
-                             if (a.time.minute != b.time.minute)
-                                 return a.time.minute < b.time.minute;
-                             return a.time.order < b.time.order;
-                         });
-
-        for (const Delivery &delivery : deliveries)
-        {
-            const Alert alert{delivery.time.minute,
-                              delivery.event.user,
-                              delivery.event.published_topic,
-                              delivery.event.message};
-
-            record_alert(alert);
-            if (!quiet)
-                std::cout << "ALERT " << format_time(alert.minute) << ' '
-                          << alert.user << ' ' << alert.topic << ' '
-                          << alert.message << '\n';
+            held.erase(held.begin());
         }
 
         current_minute = new_time;

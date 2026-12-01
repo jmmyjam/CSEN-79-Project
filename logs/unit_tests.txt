@@ -1,4 +1,4 @@
-# Normal Release build (-O2 -Wall -Wextra), commit 946da2d
+# Normal Release build (-O2 -Wall -Wextra), commit c549394 plus the uncommitted UNSUB/TICK change
 [doctest] doctest version is "2.4.11"
 [doctest] run with "--help" for options
 ===============================================================================

@@ -1,37 +1,37 @@
 # Platform: Linux aarch64, Ubuntu 22.04.5 LTS
 # Compiler: g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0
-# Code: commit 946da2d Remvoe machine.json from gitignore
+# Code: commit c549394 plus the uncommitted UNSUB/TICK change in src/app.cpp and include/team/app.h
 # Build: cmake -S . -B build-asan -DSANITIZE=ON  (-fsanitize=address,undefined -fno-omit-frame-pointer -g)
 # Options: ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1
 # LeakSanitizer is part of AddressSanitizer on Linux and runs at program exit.
 
 === ./build-asan/app --quiet < samples/p2_demo.txt
-STATS topic_tree: comparisons=41 visits=41 allocations=10 moves=0
-STATS linked_list: comparisons=0 visits=27 allocations=16 moves=0 deallocations=2
+STATS topic_tree: comparisons=44 visits=44 allocations=10 moves=0
+STATS linked_list: comparisons=0 visits=41 allocations=74 moves=0 deallocations=25
 STATS bst: comparisons=17 visits=10 allocations=3 moves=0
 Exit status: 0
 
 === ./build-asan/app --impl=main --topics=main < demo/demo_script.txt (STATS lines only)
 STATS topic_tree: comparisons=37 visits=37 allocations=10 moves=0
-STATS linked_list: comparisons=0 visits=28 allocations=16 moves=0 deallocations=4
+STATS linked_list: comparisons=0 visits=32 allocations=70 moves=0 deallocations=25
 STATS bst: comparisons=17 visits=10 allocations=3 moves=0
 Exit status: 0
 
 === ./build-asan/app --impl=alt --topics=main < demo/demo_script.txt (STATS lines only)
 STATS topic_tree: comparisons=37 visits=37 allocations=10 moves=0
-STATS linked_list: comparisons=0 visits=28 allocations=16 moves=0 deallocations=4
+STATS linked_list: comparisons=0 visits=32 allocations=65 moves=0 deallocations=20
 STATS stl_bst: comparisons=0 visits=3 allocations=3 moves=0
 Exit status: 0
 
 === ./build-asan/app --impl=main --topics=alt < demo/demo_script.txt (STATS lines only)
 STATS stl_topic_tree: comparisons=0 visits=33 allocations=9 moves=0
-STATS linked_list: comparisons=0 visits=28 allocations=16 moves=0 deallocations=4
+STATS linked_list: comparisons=0 visits=32 allocations=61 moves=0 deallocations=25
 STATS bst: comparisons=17 visits=10 allocations=3 moves=0
 Exit status: 0
 
 === ./build-asan/app --impl=alt --topics=alt < demo/demo_script.txt (STATS lines only)
 STATS stl_topic_tree: comparisons=0 visits=33 allocations=9 moves=0
-STATS linked_list: comparisons=0 visits=28 allocations=16 moves=0 deallocations=4
+STATS linked_list: comparisons=0 visits=32 allocations=56 moves=0 deallocations=20
 STATS stl_bst: comparisons=0 visits=3 allocations=3 moves=0
 Exit status: 0
 

@@ -30,5 +30,5 @@ D0 06:00 ALERT news/tech New compiler released
 D0 08:00 UNSUB news/tech
 END
 STATS stl_topic_tree: comparisons=0 visits=33 allocations=9 moves=0
-STATS linked_list: comparisons=0 visits=28 allocations=16 moves=0 deallocations=4
+STATS linked_list: comparisons=0 visits=32 allocations=56 moves=0 deallocations=20
 STATS stl_bst: comparisons=0 visits=3 allocations=3 moves=0
