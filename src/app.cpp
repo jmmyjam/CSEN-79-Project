@@ -79,9 +79,7 @@ namespace alert_service
             topics.path_nodes(topic, result);
     }
 
-    // Add a subscription.
-    // If the user already subscribed to the exact topic,
-    // replace the existing subscription instead of adding a duplicate.
+    // Add a subscription and reject duplicate users on the same topic.
 
     void AlertService::subscribe(
         const std::string &user,
@@ -95,17 +93,12 @@ namespace alert_service
 
         topic_node<Subscription> *topic_ptr = find_or_create_topic(topic);
 
-        // Only this topic's own subscribers are checked, not everyone's.
-        for (node<Subscription> *cursor = topic_ptr->subscribers().get_head();
-             cursor != NULL; cursor = cursor->link())
+        const auto indexed_topic = users_by_topic.find(topic_ptr);
+        if (indexed_topic != users_by_topic.end() && indexed_topic->second.count(user) != 0)
         {
-            linked_list<Subscription>::count_visit();
-            if (cursor->data().user == user)
-            {
-                if (!quiet)
-                    std::cout << "ERROR already subscribed " << user << ' ' << topic << std::endl;
-                return;
-            }
+            if (!quiet)
+                std::cout << "ERROR already subscribed " << user << ' ' << topic << '\n';
+            return;
         }
 
         constexpr long long minutes_per_day = 24 * 60;
@@ -167,6 +160,7 @@ namespace alert_service
         // SUB (user, topic, price flag, schedule_type, schedule_order), so it
         // cannot drift from the copy tick() updates in subscriptions.
         topic_ptr->subscribers().head_insert(new_subscription);
+        users_by_topic[topic_ptr].insert(user);
 
         std::string line = format_time(current_minute) + " SUB " + topic;
         if (!typed.empty())
@@ -245,6 +239,11 @@ namespace alert_service
                 topic_ptr->subscribers().head_remove();
             else
                 topic_ptr->subscribers().remove(before);
+
+            auto &users = users_by_topic.at(topic_ptr);
+            users.erase(user);
+            if (users.empty())
+                users_by_topic.erase(topic_ptr);
         }
 
         // Cancel publications held by this subscription. The published topic

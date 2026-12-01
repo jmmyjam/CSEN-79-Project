@@ -5,6 +5,8 @@
 #include <string>
 #include <cstddef>
 #include <map>
+#include <unordered_map>
+#include <unordered_set>
 
 #include "linked_list/linked_list.h"
 #include "bst/bst.h"
@@ -135,6 +137,9 @@ namespace alert_service
         topic_tree<Subscription> topics;
         stl_topic_tree<Subscription> alt_topics;
         linked_list<Subscription> subscriptions;
+        // Both topic implementations keep topic node addresses stable.
+        std::unordered_map<const topic_node<Subscription> *,
+                           std::unordered_set<std::string>> users_by_topic;
         // One list per user, oldest first, so INBOX and HISTORY only walk that
         // user's own lines (RUBRIC requires this for HISTORY). The lines are
         // stored already formatted because they never change once written.
