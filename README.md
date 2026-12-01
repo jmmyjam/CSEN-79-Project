@@ -82,11 +82,16 @@ Commands: `SUB`, `UNSUB`, `PUB`, `PRICE`, `TICK`, `INBOX`, `HISTORY`, `STATS`.
 
 | Hand-built structure | Used for                                                    | `--impl=alt` replaces it with       | Header location             |
 | -------------------- | ----------------------------------------------------------- | ----------------------------------- | --------------------------- |
-| Singly linked list   | Subscriptions, alerts, pending events and topic subscribers | (`std::list`) for memory comparison | `include/team/linked_list/` |
+| Singly linked list   | Each topic's subscribers, inbox and history entries, and held publications (one batch per scheduled delivery) | (`std::list`) for memory comparison | `include/team/linked_list/` |
 | Binary search tree   | Price thresholds                                            | (`std::set`) through --impl=alt     | `include/team/bst/`         |
 | Topic tree           | Hierarchical subscription matching                          | (`std::map`) through --topics=alt   | `include/team/topic_tree/`  |
 
 The STL alternative implementations for the binary search tree and topic tree are located in include/team/stl_bst.h and include/team/stl_topic_tree.h
+
+The app also uses two standard library containers as indexes around these structures, which the assignment allows:
+
+- `users_by_topic` (`std::unordered_map`): for each topic, a map from user to that user's node in the topic's subscriber list. SUB uses it to reject duplicates, and UNSUB uses it to find the node to delete without walking the list. The node is then removed in O(1) by copying the head's subscription into it and deleting the head node, since PUB does not depend on the order of a topic's subscribers.
+- `held` (`std::map`): keyed by (due minute, subscription order), each entry is a linked list of the publications waiting for one scheduled delivery, in publish order. The keys are kept in the order TICK must fire deliveries, so TICK only touches deliveries that are due, and UNSUB cancels a subscription's held publications by erasing one key.
 
 ## Repository Layout
 
@@ -101,10 +106,10 @@ The STL alternative implementations for the binary search tree and topic tree ar
 | `tests/scripts/`   | Regression command scripts and expected outputs                       |
 | `bench/`           | Benchmark program                                                     |
 | `tools/`           | Workload generators                                                   |
-| `results/`         | Benchmark CSV and plots                                               |
-| `results-fixed/`   | Benchmark CSV and plots (capped at 1000 events due to RAM limitation) |
+| `results/`         | Earlier benchmark run: N/10 events, N up to 100,000, measured before the UNSUB/TICK change |
+| `results-fixed/`   | Main benchmark results: 1,000 events at every N up to 1,000,000, current code |
 | `logs/`            | Unit test, sanitizer, regression, and implementation comparison logs  |
-| `samples/`.        | Provided sample commands and expected outputs                         |
+| `samples/`         | Provided sample commands and expected outputs                         |
 | `docs/`            | Output format and Design Decision Records                             |
 | `demo/`            | Demo script                                                           |
 
@@ -203,8 +208,8 @@ The sanitizer reports are stored in:
 
 ## Benchmarks (M1–M5)
 
-The benchmark suite is prepared for a future run. Record the team's DDR predictions **before**
-collecting data. From the repository root, use CMake, a C++17 GCC/Clang toolchain, and Python 3.8+.
+The committed results in `results-fixed/` were produced with the commands below. Record the
+team's DDR predictions **before** collecting new data. From the repository root, use CMake, a C++17 GCC/Clang toolchain, and Python 3.8+.
 Build only the targets needed for the benchmarks:
 
 ```sh
@@ -219,12 +224,20 @@ List the measurement machine in your report. The second command requires Matplot
 It reads the saved measurements without replaying the workload.
 
 ```sh
-python bench/benchmark_suite.py run --seed 42
-python bench/benchmark_suite.py plot
+python3 bench/benchmark_suite.py run --seed 42 --output results-fixed
+python3 bench/benchmark_suite.py plot --output results-fixed
 ```
 
+Measurement machine for `results-fixed/` (also recorded in `results-fixed/machine.json`):
+MacBook Pro, Apple silicon (arm64), 10 logical CPUs, macOS 26.5.2, Apple clang 21.0.0, `-O2`.
+
 The default matrix uses W1 (Zipf), W2 (hot topic), and W3 (price storm) at
-N = 1,000, 10,000, 100,000 and 1,000,000 initial subscriptions, plus N/10 events (had to use a fixed 1000 events due to RAM limitation).
+N = 1,000, 10,000, 100,000 and 1,000,000 initial subscriptions, plus 1,000 events at every size
+(`events = 1000` in `bench/benchmark_suite.py`), so that only N changes between sizes. An earlier
+run used N/10 events, but then the number of alerts grows roughly with N squared (N/10 PUBs, each
+reaching a share of N subscribers), and HISTORY must keep every alert, so N = 1,000,000 needed far
+more memory than the measurement machine has. That earlier run, up to N = 100,000 and on the code
+before the UNSUB/TICK change, is kept in `results/`.
 The same generated command file is used for every variant of a given cell.
 `gen_alerts` writes commands using the syntax in `docs/OUTPUT_FORMAT.md`.
 The C++ harness uses the application parser and rejects malformed workload lines before
@@ -235,18 +248,18 @@ The suite records the seed, SHA-256, machine, compiler, and flags, then releases
 Use `--sizes 1000` for a later pilot. Use `--output DIRECTORY` on both commands for a separate
 run.
 
-- **M1** — `results/commands.csv` contains counts, mean and maximum comparisons and visits
+- **M1** — `results-fixed/commands.csv` contains counts, mean and maximum comparisons and visits
   per observed command type, plus allocations and moves. Counters are sampled around each
   command in a separate replay. Visits include explicit app traversals of linked-list nodes.
   Counts describe instrumented operations; STL internals do not expose comparison counts.
-- **M2** — `results/results.csv` is the kit CSV: its `n` is the actual number of replayed
+- **M2** — `results-fixed/results.csv` is the kit CSV: its `n` is the actual number of replayed
   commands used to calculate ns/command. `scaling.csv` adds the subscription count used
   on the plot axis, input identity and counts per command. Timings use a fresh quiet service,
   pre-parsed commands, one discarded warm-up, then the median of five steady-clock replays.
   Building and destroying the service, collecting counters, and writing output are untimed.
 - **M3** — On each identical input the baseline uses both hand-built trees. `price-alt`
   changes only the price BST to the set wrapper, and `topics-alt` changes only the topic
-  tree to the map wrapper. The plot command writes labeled M2 and M3 PNGs under `results/plots/`.
+  tree to the map wrapper. The plot command writes labeled M2 and M3 PNGs under `results-fixed/plots/`.
 - **M4** — `worst_case.csv` compares W2 and W3 to W1 at the same N and implementation.
   W2 concentrates subscribers on one topic; W3 concentrates thresholds on one item and
   repeatedly changes its price. Use the observed ratios and M1 command maxima to explain
