@@ -93,7 +93,7 @@ def run_suite(args):
         for subscription_count in args.sizes:
             for workload in WORKLOADS:
                 print(f"{workload}, N={subscription_count:,}", flush=True)
-                events = max(1, subscription_count // 10)
+                events = 1000 #max(1, subscription_count // 10)
                 with script.open("wb") as stream:
                     subprocess.run([generator_executable, "--workload", workload, "--subs", str(subscription_count),
                                     "--events", str(events), "--seed", str(args.seed)],
