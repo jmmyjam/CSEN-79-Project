@@ -17,7 +17,8 @@ visits on the same workload, most of them spent finding the topic in the topic t
 
 Binary Search Tree:
 This application organizes price thresholds and efficiently identifies users who should receive notifications when an item's price
-drops. The primary operations include insertion (40%), removal (20%), and price threshold searching (40%). The custom BST supports
+drops. The primary operations include insertion (40%), removal (20%), and price threshold searching (40%). The two candidates considered were a
+custom binary search tree and an STL set. The custom BST supports
 average-case O(log n) insertion, searching, and removal under favorable tree shapes but can degrade to O(n) when unbalanced, whereas the
 STL set maintains O(log n) complexity. At N = 100,000 stored elements, the predicted worst-case lookup ratio is approximately 6,000:1 in
 favor of the STL set. The M1 results for W3 showed that PRICE averaged 1,474.45 comparisons and 1,473.50 visits. The M2 results showed
