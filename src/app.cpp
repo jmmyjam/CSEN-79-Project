@@ -156,6 +156,9 @@ namespace alert_service
         }
 
         subscriptions.head_insert(new_subscription);
+        if (new_subscription.repeat_minutes > 0)
+            scheduled_subscriptions.insert(subscriptions.get_head());
+
         // PUB reads this copy. It only uses fields that never change after
         // SUB (user, topic, price flag, schedule_type, schedule_order), so it
         // cannot drift from the copy tick() updates in subscriptions.
@@ -213,6 +216,9 @@ namespace alert_service
             else
                 price_watches.remove(watch);
         }
+
+        if (removed.repeat_minutes > 0)
+            scheduled_subscriptions.erase(current);
 
         if (previous == nullptr)
             subscriptions.head_remove();
@@ -501,14 +507,12 @@ namespace alert_service
 
         std::map<SubscriptionKey, DeliveryTime> due;
 
-        for (auto *current = subscriptions.get_head();
-             current != nullptr;
-             current = current->link())
+        for (auto *current : scheduled_subscriptions)
         {
             linked_list<Subscription>::count_visit();
             Subscription sub = current->data();
 
-            if (sub.repeat_minutes == 0 || sub.next_delivery_minute > new_time)
+            if (sub.next_delivery_minute > new_time)
                 continue;
 
             // Save the first due time so the queued alerts get the correct timestamp.

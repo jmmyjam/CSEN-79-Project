@@ -137,6 +137,8 @@ namespace alert_service
         topic_tree<Subscription> topics;
         stl_topic_tree<Subscription> alt_topics;
         linked_list<Subscription> subscriptions;
+        // Non-owning pointers to scheduled entries in subscriptions.
+        std::unordered_set<node<Subscription> *> scheduled_subscriptions;
         // Both topic implementations keep topic node addresses stable.
         std::unordered_map<const topic_node<Subscription> *,
                            std::unordered_set<std::string>> users_by_topic;
