@@ -1,6 +1,8 @@
+# Normal Release build (-O2 -Wall -Wextra), commit 946da2d
 [doctest] doctest version is "2.4.11"
 [doctest] run with "--help" for options
 ===============================================================================
 [doctest] test cases: 128 | 128 passed | 0 failed | 0 skipped
 [doctest] assertions: 657 | 657 passed | 0 failed |
 [doctest] Status: SUCCESS!
+Exit status: 0

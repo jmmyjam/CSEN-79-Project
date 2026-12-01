@@ -1,0 +1,14 @@
+# Platform: Linux aarch64, Ubuntu 22.04.5 LTS
+# Compiler: g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0
+# Code: commit 946da2d Remvoe machine.json from gitignore
+# Build: cmake -S . -B build-asan -DSANITIZE=ON  (-fsanitize=address,undefined -fno-omit-frame-pointer -g)
+# Options: ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1
+# LeakSanitizer is part of AddressSanitizer on Linux and runs at program exit.
+
+[doctest] doctest version is "2.4.11"
+[doctest] run with "--help" for options
+===============================================================================
+[doctest] test cases: 128 | 128 passed | 0 failed | 0 skipped
+[doctest] assertions: 657 | 657 passed | 0 failed |
+[doctest] Status: SUCCESS!
+Exit status: 0
