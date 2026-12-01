@@ -71,43 +71,42 @@ The output is the same in every mode. Only the `STATS` counters differ.
 | --------------------------------- | -------------------------------------------------------------------------------------------- | ------- |
 | `--impl=main` or `--impl=alt`     | Price thresholds: hand-built `bst`, or `stl_bst` (`std::set`)                                | `main`  |
 | `--topics=main` or `--topics=alt` | Topic matching: hand-built `topic_tree`, or `stl_topic_tree` (`std::map` keyed by full path) | `main`  |
-| `--inbox K`                       | Max alerts kept in each user's inbox                                                             | 10      |
-| `--quiet`                         | Suppress normal applications, print only `STATS` lines                                                                     | off     |
+| `--inbox K`                       | Max alerts kept in each user's inbox                                                         | 10      |
+| `--quiet`                         | Suppress normal applications, print only `STATS` lines                                       | off     |
 
 Commands: `SUB`, `UNSUB`, `PUB`, `PRICE`, `TICK`, `INBOX`, `HISTORY`, `STATS`.
 
-** Command syntax and expected output are documented in docs/OUTPUT_FORMAT.md
+\*\* Command syntax and expected output are documented in docs/OUTPUT_FORMAT.md
 
 ## Data Structures
 
-| Hand-built structure | Used for                                                    | `--impl=alt` replaces it with                     | Header location             |
-| -------------------- | ----------------------------------------------------------- | ------------------------------------------------- | --------------------------- |
-| Singly linked list   | Subscriptions, alerts, pending events and topic subscribers | (`std::list`) for memory comparison                                           | `include/team/linked_list/` |
-| Binary search tree   | Price thresholds                                            | (`std::set`) through --impl=alt      | `include/team/bst/`         |
-| Topic tree           | Hierarchical subscription matching                          | (`std::map`) through --topics=alt | `include/team/topic_tree/`  |
-
+| Hand-built structure | Used for                                                    | `--impl=alt` replaces it with       | Header location             |
+| -------------------- | ----------------------------------------------------------- | ----------------------------------- | --------------------------- |
+| Singly linked list   | Subscriptions, alerts, pending events and topic subscribers | (`std::list`) for memory comparison | `include/team/linked_list/` |
+| Binary search tree   | Price thresholds                                            | (`std::set`) through --impl=alt     | `include/team/bst/`         |
+| Topic tree           | Hierarchical subscription matching                          | (`std::map`) through --topics=alt   | `include/team/topic_tree/`  |
 
 The STL alternative implementations for the binary search tree and topic tree are located in include/team/stl_bst.h and include/team/stl_topic_tree.h
 
-
 ## Repository Layout
 
-| Path               | What it is                                  |
-| ------------------ | ------------------------------------------- |
-| `README.md`        | Build, run and usage instructions (root)    |
-| `CONTRIBUTIONS.md` | Each member's contribution statement (root) |
-| `CMakeLists.txt`   | Build configuration (root)                  |
-| `include/team`     | Data structure and application headers      |
-| `src/`             | Application source                          |
-| `tests/`           | Unit and application tests                  |
-| `tests/scripts/`   | Regression command scripts and expected outputs |
-| `bench/`           | Benchmark program                           |
-| `tools/`           | Workload generators                         |
-| `results/`         | Benchmark CSV and plots                     |
-| `logs/`            | Unit test, sanitizer, regression, and implementation comparison logs |
-| `samples/`.        | Provided sample commands and expected outputs |
-| `docs/`            | Output format and Design Decision Records   |
-| `demo/`            | Demo script                                 |
+| Path               | What it is                                                            |
+| ------------------ | --------------------------------------------------------------------- |
+| `README.md`        | Build, run and usage instructions (root)                              |
+| `CONTRIBUTIONS.md` | Each member's contribution statement (root)                           |
+| `CMakeLists.txt`   | Build configuration (root)                                            |
+| `include/team`     | Data structure and application headers                                |
+| `src/`             | Application source                                                    |
+| `tests/`           | Unit and application tests                                            |
+| `tests/scripts/`   | Regression command scripts and expected outputs                       |
+| `bench/`           | Benchmark program                                                     |
+| `tools/`           | Workload generators                                                   |
+| `results/`         | Benchmark CSV and plots                                               |
+| `results-fixed/`   | Benchmark CSV and plots (capped at 1000 events due to RAM limitation) |
+| `logs/`            | Unit test, sanitizer, regression, and implementation comparison logs  |
+| `samples/`.        | Provided sample commands and expected outputs                         |
+| `docs/`            | Output format and Design Decision Records                             |
+| `demo/`            | Demo script                                                           |
 
 ## Testing
 
@@ -120,6 +119,7 @@ cmake -S . -B build
 cmake --build build --target tests -j
 ./build/tests
 ```
+
 This is to save the results to a log file:
 
 ```sh
@@ -187,7 +187,6 @@ The sanitizer reports are stored in:
 
 - logs/asan_app.txt — sanitizer-enabled application output and diagnostics.
 
-
 ## Workloads
 
 | Workload | Description                                             |
@@ -225,7 +224,7 @@ python bench/benchmark_suite.py plot
 ```
 
 The default matrix uses W1 (Zipf), W2 (hot topic), and W3 (price storm) at
-N = 1,000, 10,000, 100,000 and 1,000,000 initial subscriptions, plus N/10 events.
+N = 1,000, 10,000, 100,000 and 1,000,000 initial subscriptions, plus N/10 events (had to use a fixed 1000 events due to RAM limitation).
 The same generated command file is used for every variant of a given cell.
 `gen_alerts` writes commands using the syntax in `docs/OUTPUT_FORMAT.md`.
 The C++ harness uses the application parser and rejects malformed workload lines before
@@ -234,8 +233,7 @@ replay. To check a generated file without collecting metrics, run
 measurement CSVs separately from application output.
 The suite records the seed, SHA-256, machine, compiler, and flags, then releases the temporary scripts.
 Use `--sizes 1000` for a later pilot. Use `--output DIRECTORY` on both commands for a separate
-run. Large runs can be expensive: the current app scans lists for duplicate subscriptions
-and inbox eviction. Start a full run only when sufficient machine time is available.
+run.
 
 - **M1** — `results/commands.csv` contains counts, mean and maximum comparisons and visits
   per observed command type, plus allocations and moves. Counters are sampled around each
@@ -270,4 +268,5 @@ The demo script is located at demo/demo_script.txt
 ./build/app --impl=main --topics=main < demo/demo_script.txt
 ./build/app --impl=alt --topics=alt < demo/demo_script.txt
 ```
+
 The demonstration illustrates hierarchical subscription matching, duplicate alert prevention, price threshold crossings, daily and recurring scheduled deliveries, unsubscribe behavior, inbox and history records, and operation statistics.
